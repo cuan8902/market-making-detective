@@ -1,0 +1,34 @@
+# Every setting in one place. Change numbers here, not in the code.
+
+[market]
+coin = "BTC"                 # Hyperliquid name
+binance_symbol = "btcusdt"   # Binance name for the same thing
+
+[split]
+picked_off_seconds = 60      # price moves inside this window count as "picked off"
+horizons = [1, 5, 10, 30, 60, 300]   # used for the 3D graph
+
+[makers]                     # who counts as a market maker on a given day
+max_makers = 10
+min_fills = 300
+min_maker_share = 0.80       # at least 80% of their volume is people trading against their quotes
+max_one_sided = 0.30         # buys and sells within 30% of each other
+min_active_share = 0.50      # trading in at least half the hours we recorded
+
+[proof]                      # the statistics check
+judge_after_days = 7         # a claim is tested on the 7 days AFTER it was made, once
+alpha = 0.01                 # 1 in 100 chance of passing by luck
+min_fills = 200
+
+[ai]
+model = "claude-haiku-5-5"
+effort = "medium"
+max_turns = 12
+monthly_budget_usd = 10.0    # agents stop for the month when this is reached
+
+[coach]
+unlock_after_lessons = 1     # proven lessons needed before the coach starts
+half_spread_bps = 1.0
+order_size = 0.05
+skew_bps_per_unit = 2.0
+latency_seconds = 0.5

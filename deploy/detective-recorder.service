@@ -1,0 +1,14 @@
+[Unit]
+Description=Market Making Detective: recorder
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=detective
+WorkingDirectory=/opt/market-making-detective
+ExecStart=/opt/market-making-detective/.venv/bin/python -m mmd.recorder
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

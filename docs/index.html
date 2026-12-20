@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market making detective</title>
+<meta name="claude:search" content="A results page that ranks market makers on a crypto exchange by how often they get picked off after a trade. It has a 3D graph of price moves by hour and seconds after the trade, a bar ranking, a list of AI agents' claims with their test results, and an exam score.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Text:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--field:#131f4a;--line:#2a3870;--ink:#f3f5ff;--soft:#b4bee6;--gain:#4fc1c6;--loss:#f0583f;--mark:#f7e463}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(24px,3vw,34px)}
+p{margin:0;max-width:66ch}.soft{color:var(--soft)}a{color:var(--gain)}
+main>section{max-width:1240px;margin:auto;padding:36px clamp(16px,4vw,40px)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 14px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-weight:600;font-size:14px}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#example{background:var(--mark);color:#1d1a00;padding:12px clamp(16px,4vw,40px);font-weight:600;text-align:center}
+#top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:center}
+#top>div:first-child{display:grid;gap:18px}
+.facts{display:flex;flex-wrap:wrap;gap:14px 30px}.facts b{display:block;font:800 30px/1.1 "Red Hat Display",system-ui,sans-serif}
+#plot{height:min(62vh,540px);min-height:380px;background:var(--field);border-radius:14px;overflow:hidden}
+select{font:600 16px "Red Hat Text",system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 12px}
+details{margin-top:12px}summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--gain)}
+@media(max-width:860px){#top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="example" hidden>EXAMPLE DATA: made by a computer to show how this page works. None of these are real results.</div>
+<main>
+<section id="top">
+  <div>
+    <h1 id="headline">Who gets picked off?</h1>
+    <p id="lead" class="soft">A market maker buys a little below the fair price and sells a little above it. It gets picked off when the price moves against it straight after a trade.</p>
+    <div class="facts" id="facts"></div>
+    <label class="soft">Show <select id="who"></select></label>
+  </div>
+  <div>
+    <div id="plot" role="img" aria-label="3D graph of the average price move after a trade, by hour of the day and seconds after the trade"></div>
+    <p class="soft" style="margin-top:10px;font-size:14px">Drag to turn it. Valleys are the hours when the price moves against the market maker. 100 bps is 1%.</p>
+    <details><summary>See these numbers as a table</summary><div class="scroll"><table id="surfaceTable"></table></div></details>
+  </div>
+</section>
+
+<style>
+#rank{background:var(--field);max-width:none;padding-inline:max(clamp(16px,4vw,40px),calc((100vw - 1160px)/2))}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 150px;gap:14px;align-items:center;padding:9px 0}
+.bars{position:relative;height:26px}.bars i{position:absolute;height:11px;border-radius:0 4px 4px 0;left:var(--zero)}.bars i.neg{border-radius:4px 0 0 4px;left:auto;right:calc(100% - var(--zero))}
+.bars i:last-of-type{top:14px}.bars::before{content:"";position:absolute;left:var(--zero);top:-6px;bottom:-6px;width:1px;background:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 8px}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;background:var(--c)}
+.num{font-variant-numeric:tabular-nums;font-size:14px;line-height:1.35}
+@media(max-width:600px){.row{grid-template-columns:70px minmax(0,1fr) 112px;gap:10px}}
+</style>
+<section id="rank">
+  <h2>What each one earns, and what it gives back</h2>
+  <div class="key"><span style="--c:var(--gain)">Earned from the spread</span><span style="--c:var(--loss)">Price move in the next 60 seconds</span></div>
+  <div id="rows"></div>
+  <p class="soft" style="margin-top:14px">In bps of the amount traded, biggest market maker first. The ± is one standard error. Market makers are anonymous addresses, and one firm may use several.</p>
+</section>
+
+<style>.tag{display:inline-block;padding:2px 10px;border-radius:99px;border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap}.tag.proven{background:var(--gain);color:#04201f;border:0}.tag.failed{background:var(--loss);color:#200600;border:0}</style>
+<section>
+  <h2>What the agents claimed, and whether it held up</h2>
+  <p class="soft" id="score" style="margin:12px 0 16px"></p>
+  <div class="scroll"><table style="min-width:640px"><thead><tr><th>Claimed on</th><th>Agent</th><th>Claim</th><th>How sure</th><th>Result</th></tr></thead><tbody id="cases"></tbody></table></div>
+</section>
+
+<section id="exam">
+  <h2>The exam: finding problems we planted</h2>
+  <p class="soft" style="margin:12px 0 16px">Computer-made weeks of trading, where we know the true answer. Some have one planted problem. Some have nothing wrong, and the right answer is to say so.</p>
+  <div class="scroll"><table id="examTable"></table></div>
+</section>
+
+<section>
+  <h2>What this can't tell you</h2>
+  <p class="soft" style="margin-top:12px">It doesn't see hedges on other exchanges, fees, rebates, or positions held from before. So it never judges anyone on how long they hold a position. "Picked off" describes what the price did. It doesn't mean anyone had inside information.</p>
+</section>
+</main>
+<script src="lib/plotly-gl3d.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const fmt=x=>(x>0?'+':x<0?'\u2212':'')+Math.abs(x).toFixed(2), pct=x=>Math.round(x*100)+'%';
+const row=(cells,tag='td')=>{const r=el('tr');cells.forEach(c=>r.append(c instanceof Node?(()=>{const t=el(tag);t.append(c);return t})():el(tag,c)));return r};
+const get=f=>fetch('data/'+f+'.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
+
+function draw(r,who){
+  const s=r.surface[who], z=s.map(h=>h.bps), top=Math.max(.2,...z.flat().map(Math.abs));
+  const names=r.seconds.map(x=>x<60?x+'s':x/60+' min');
+  const t=$('surfaceTable');t.replaceChildren(row(['Hour (UTC)',...names],'th'),...s.map(h=>row([h.hour,...h.bps.map(fmt)])));
+  if(!window.Plotly){$('plot').textContent='The 3D graph could not load. Open the table below for the same numbers.';return}
+  const narrow=$('plot').clientWidth<520, far=narrow?{x:2.45,y:-2.5,z:1.2}:{x:1.5,y:-1.55,z:.75};
+  const axis=title=>({title:{text:title,font:{size:13}},color:'#b4bee6',gridcolor:'#2a3870',zerolinecolor:'#b4bee6',showbackground:false});
+  Plotly.react('plot',[{type:'surface',x:r.seconds.map((_,i)=>i),y:s.map((_,i)=>i),z,cmin:-top,cmax:top,
+    colorscale:[[0,'#f0583f'],[.5,'#dfe3f2'],[1,'#4fc1c6']],showscale:false,
+    text:s.map(h=>h.bps.map((v,i)=>`${h.hour}, ${names[i]} after<br>${fmt(v)} bps`)),hoverinfo:'text',
+    contours:{z:{show:true,usecolormap:false,color:'#0b1433',width:1}}}],
+   {paper_bgcolor:'rgba(0,0,0,0)',margin:{l:0,r:0,t:0,b:0},font:{family:'Red Hat Text, system-ui, sans-serif',color:'#f3f5ff'},
+    scene:{camera:{eye:far,center:{x:0,y:0,z:-.12}},aspectratio:{x:1,y:1.25,z:.65},
+      xaxis:{...axis('Time after trade'),tickvals:r.seconds.map((_,i)=>i),ticktext:names},
+      yaxis:{...axis('Hour (UTC)'),tickvals:s.map((_,i)=>i).filter(i=>i%Math.ceil(s.length/6)===0),ticktext:s.filter((_,i)=>i%Math.ceil(s.length/6)===0).map(h=>h.hour)},
+      zaxis:axis('bps')}},{displayModeBar:false,responsive:true});
+}
+
+Promise.all([get('results'),get('exam')]).then(([r,x])=>{
+  if(r){
+    $('example').hidden=!r.example;
+    const worst=[...r.makers].sort((a,b)=>a.picked_off_fair_bps-b.picked_off_fair_bps)[0];
+    $('headline').textContent=r.stands_out?r.stands_out+' gets picked off the most':'Nobody stands out this week';
+    const first=r.stands_out||worst.maker;
+    [[r.makers.length,'market makers'],[r.days,'days, up to '+r.up_to],[r.makers.reduce((n,m)=>n+m.fills,0).toLocaleString('en-IE'),r.coin+' trades']].forEach(([b,t])=>{const d=el('div');d.append(el('b',b),el('span',t,'soft'));$('facts').append(d)});
+    Object.keys(r.surface).forEach(n=>$('who').append(new Option(n,n,n===first,n===first)));
+    $('who').onchange=e=>draw(r,e.target.value);draw(r,first);
+    const lo=Math.min(0,...r.makers.map(m=>m.picked_off_bps)),hi=Math.max(...r.makers.map(m=>Math.max(m.spread_bps,m.picked_off_bps))),w=hi-lo;
+    r.makers.forEach(m=>{const a=el('div',null,'row'),b=el('div',null,'bars');b.style.setProperty('--zero',-lo/w*100+'%');
+      [[m.spread_bps,'--gain'],[m.picked_off_bps,'--loss']].forEach(([v,c])=>{const i=el('i',null,v<0?'neg':'');i.style.width=Math.abs(v)/w*100+'%';i.style.background=`var(${c})`;b.append(i)});
+      const n=el('div',null,'num');n.append(el('div',fmt(m.spread_bps)+' spread'),el('div',fmt(m.picked_off_bps)+' after'+(m.plus_minus?' \u00b1'+m.plus_minus.toFixed(2):'')));
+      a.append(el('strong',m.maker),b,n);$('rows').append(a)});
+    $('score').textContent=r.score.tested?`${r.score.proven} of ${r.score.tested} tested claims were proven. Luck alone would give about ${r.score.expected_by_luck}. Each claim is tested once, on the 7 days after it was made.`:'No claims have been tested yet. Each one is tested once, on the 7 days after it was made.';
+    r.cases.slice(0,100).forEach(c=>$('cases').append(row([c.made_on,c.agent.replace('_',' '),c.claim,pct(c.confidence),el('span',c.status,'tag '+c.status.split(' ')[0])])));
+  }else $('lead').textContent='The first results are on their way.';
+  const sat=x&&(x.final||x.practice);
+  if(sat){const kinds=Object.keys(Object.values(sat)[0].by_kind),who=Object.keys(sat),label={simple_rules:'Simple rules',ai_agents:'AI agents'};
+    $('examTable').append(row([x.final?'Final paper':'Practice paper',...who.map(w=>label[w]),...(sat.ai_agents?[]:['AI agents'])],'th'));
+    const add=(name,f)=>$('examTable').append(row([name,...who.map(w=>f(sat[w])),...(sat.ai_agents?[]:['not sat yet'])]));
+    add('Planted problems found',s=>pct(s.found));add('False alarms on quiet weeks',s=>pct(s.false_alarms));
+    kinds.filter(k=>k!=='none').forEach(k=>add(k[0].toUpperCase()+k.slice(1),s=>`${s.by_kind[k].right||0} of ${s.cases_each}`));
+  }else $('examTable').append(row(['Nobody has sat the exam yet.']));
+});
+}
+</script>
+</body>
+</html>

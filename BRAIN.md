@@ -1,0 +1,46 @@
+# Project brain
+
+Read this first, every session. Update it last, every session. Keep it to one page.
+
+## Goal
+Show which market makers on Hyperliquid get picked off, find out why, and test whether the lessons make our own paper market maker better. It has to stand up to questions in a trading interview.
+
+## Decisions, and why
+| Decision | Why |
+|---|---|
+| Watch many market makers, not one | With one, you can't tell its mistakes from a bad day for everyone |
+| Judge only spread and picked-off, never inventory | They may hedge on other exchanges, where we can't see it |
+| Compare with their own normal AND with everyone else | Either one alone blames people for things that happen to everybody |
+| The sceptic is code, not AI | One AI checking another shares its blind spots |
+| Claims are tested once, on the 7 days after they're made | Stops us explaining the past and calling it a prediction |
+| AI must beat a simple-rules opponent | Otherwise the AI isn't adding anything |
+| Agents run alone, Cúán approves what goes public | His name is on it |
+| Paper trading only, for good | No code here can send an order |
+| Public on GitHub from day one | Dated predictions can't be faked afterwards |
+
+## The team (no two own the same thing)
+- **Spread** owns what is earned by quoting.
+- **Picked-off** owns what the price does in the next 60 seconds.
+- **Coach** owns the rules for our own market maker. Locked until one lesson is proven.
+- **Plain code** owns the sums, the statistics, the spending limit and the approval request.
+
+## Where things stand (20 Dec 2026)
+- [x] All the code is written, and tested on computer-made data
+- [x] Example results page with the 3D graph
+- [x] Simple rules have sat the practice exam (score in docs/data/exam.json)
+- [x] Live feed checked on Cúán's laptop: in 2 minutes, 149 trades, 86 addresses, side letter 100% OK
+- [ ] At least 5 real market makers found: `python -m mmd.look` after an hour or more of recording
+- [ ] Server rented and recording
+- [ ] Agents run with the real AI. **They never have been**, only with a stand-in
+- [ ] AI agents sit the practice exam, then the final
+- [ ] First real results approved
+- [ ] Cúán can explain mmd/split.py and mmd/evidence.py without notes
+
+## Next step
+Record for a few hours on the laptop, then run `python -m mmd.look`. If fewer than 5 addresses count as market makers, rethink the rules in config.toml (or the coin) before renting the server.
+
+## Things we got wrong, so we don't repeat them
+- The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
+- The first fake market had a problem on its "quiet" days that we hadn't meant to plant.
+- A one-day exam was unfair: some problems couldn't be seen by anyone. It now uses seven days.
+- One very uncertain market maker could hide everyone else's differences. Fixed with a weighted estimate.
