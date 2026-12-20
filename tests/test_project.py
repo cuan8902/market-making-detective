@@ -194,6 +194,28 @@ def test_recorder_saves_what_the_exchanges_send(tmp_path):
     assert day.trades.seller[0] == "0xs" and day.bbo.mid[0] == 100 and len(day.binance) == 2      # 10 a second at most
 
 
+def test_switching_off_and_on_again_is_a_gap(tmp_path):
+    """Otherwise trades just before the break would be judged on an old price."""
+    import time
+    now = int(time.time() * 1000)
+    before = recorder.Writer(tmp_path)
+    before.write("binance", now - 60_000, (now - 60_000, "1", "2"))
+    before.flush()
+    assert recorder.last_recorded(tmp_path, ["binance"]) == now - 60_000 and recorder.last_recorded(tmp_path, ["trades"]) is None
+
+    async def binance(ws):
+        await ws.send(json.dumps({"b": "1", "a": "2", "T": int(time.time() * 1000)}))
+        await asyncio.sleep(5)
+
+    async def go():
+        async with websockets.serve(binance, "127.0.0.1", 0) as server:
+            url = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+            await recorder.record(tmp_path, CFG, seconds=1.5, urls={"hyperliquid": url, "binance": url})
+    asyncio.run(go())
+    gaps = pd.concat(map(pd.read_csv, tmp_path.glob("*/gaps.csv")))
+    assert (gaps.feed == "binance").all() and gaps.start.min() == now - 60_000 and gaps.end.max() >= now
+
+
 def test_look_agrees_with_the_real_rule(week):
     table, hours, trades, needed = look.look(week[0], CFG)
     f = split.split(split.maker_fills(week[0]), week[0].bbo)

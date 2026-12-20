@@ -97,6 +97,21 @@ def read_binance(message):
         yield "binance", t, (t, message["b"], message["a"])
 
 
+def last_recorded(folder, feeds):
+    """When did we last save anything from these feeds? Lets a restart be written down as a gap."""
+    for day in sorted((d for d in Path(folder).glob("20*-*-*") if d.is_dir()), reverse=True):
+        times = []
+        for feed in feeds:
+            files = sorted(day.glob(f"{feed}-*.csv"))
+            if files:
+                last_line = files[-1].read_text().splitlines()[-1]
+                if last_line.split(",")[0].isdigit():
+                    times.append(int(last_line.split(",")[0]))
+        if times:
+            return max(times)
+    return None
+
+
 # --- staying connected ------------------------------------------------------------------
 
 def secure(url):
@@ -105,9 +120,10 @@ def secure(url):
     return ssl.create_default_context(cafile=certifi.where()) if url.startswith("wss://") else None
 
 
-async def listen(name, url, subscribe, reader, writer, min_gap_ms=0, ping=None):
-    """Connects, reads for ever, and reconnects after any problem."""
-    last_seen = None
+async def listen(name, url, subscribe, reader, writer, feeds, min_gap_ms=0, ping=None):
+    """Connects, reads for ever, and reconnects after any problem. Any silence over 5 seconds is
+    written down as a gap, including the time the recorder was switched off."""
+    last_seen = last_recorded(writer.folder, feeds)
     last_saved = {}
     wait = 1
     while True:
@@ -147,9 +163,9 @@ async def record(folder, cfg, seconds=None, urls=None):
                  for kind in ("trades", "bbo")]
     tasks = [
         asyncio.create_task(listen("hyperliquid", urls.get("hyperliquid", HYPERLIQUID), subscribe,
-                                   read_hyperliquid, writer, ping={"method": "ping"})),
+                                   read_hyperliquid, writer, ["trades", "bbo"], ping={"method": "ping"})),
         asyncio.create_task(listen("binance", urls.get("binance", BINANCE.format(symbol=symbol)), [],
-                                   read_binance, writer, min_gap_ms=100)),
+                                   read_binance, writer, ["binance"], min_gap_ms=100)),
     ]
     end = time.time() + seconds if seconds else None
     try:

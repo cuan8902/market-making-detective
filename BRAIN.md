@@ -40,6 +40,8 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [ ] First real results approved
 - [ ] Cúán can explain mmd/split.py and mmd/evidence.py without notes
 
+On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
+
 ## Next step
 Record for a few hours on the laptop, then run `python -m mmd.look`. If fewer than 5 addresses count as market makers, rethink the rules in config.toml (or the coin) before renting the server.
 
