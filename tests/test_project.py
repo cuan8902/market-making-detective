@@ -216,10 +216,29 @@ def test_switching_off_and_on_again_is_a_gap(tmp_path):
     assert (gaps.feed == "binance").all() and gaps.start.min() == now - 60_000 and gaps.end.max() >= now
 
 
-def test_look_agrees_with_the_real_rule(week):
-    table, hours, trades, needed = look.look(week[0], CFG)
-    f = split.split(split.maker_fills(week[0]), week[0].bbo)
-    assert set(table.index[[not s for s in table.stopped_by]]) == set(makers.find_makers(f, CFG["makers"] | {"min_fills": needed}).index)
+def test_look_agrees_with_the_real_rule_and_checks_everyone(week):
+    """Twenty huge one-off traders must not push the real market makers off the list."""
+    day = week[0]
+    noise = pd.DataFrame({"t": day.trades.t.iloc[100:120].to_numpy(), "side": "B", "px": day.trades.px.iloc[100:120].to_numpy(), "sz": 5000.0,
+                          "buyer": "0xbuyer", "seller": [f"0xwhale{i}" for i in range(20)], "tid": range(10**6, 10**6 + 20)})
+    busy = SimpleNamespace(trades=pd.concat([day.trades, noise]).sort_values("t", ignore_index=True), bbo=day.bbo)
+    table, hours, trades, needed = look.look(busy, CFG)
+    found = set(table.index[table.stopped_by.str.len() == 0])
+    f = split.split(split.maker_fills(busy), busy.bbo)
+    assert len(found) == 6 and found == set(makers.find_makers(f, CFG["makers"] | {"min_fills": needed}).index)
+
+
+def test_half_written_lines_are_skipped(tmp_path):
+    save_as_recording(make_day(1, date="2030-01-01"), tmp_path)
+    whole = load_day("2030-01-01", tmp_path)
+    for feed, half in (("trades", "1893499200000,B,10"), ("bbo", "1893499200000,99999.5,99"), ("binance", "18934")):
+        with open(tmp_path / "2030-01-01" / f"{feed}-08.csv", "a") as f:
+            f.write(half)
+    writer = recorder.Writer(tmp_path)                                         # and then the recorder starts again
+    writer.write("bbo", 1893484800000, (1893484800000, "1", "2"))
+    writer.flush()
+    again = load_day("2030-01-01", tmp_path)
+    assert len(again.trades) == len(whole.trades) and len(again.binance) == len(whole.binance) and len(again.bbo) == len(whole.bbo) + 1
 
 
 def test_connections_are_always_verified():

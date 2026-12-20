@@ -25,7 +25,13 @@ def load_day(date, folder=None):
         files = sorted(folder.glob(f"{feed}-*.csv")) + sorted(folder.glob(f"{feed}-*.csv.gz"))
         if not files:
             raise FileNotFoundError(f"No {feed} recorded on {date}")
-        return pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+        # A line can be half-written if we read while recording, or after a power cut. Skip those.
+        rows = pd.concat([pd.read_csv(f, on_bad_lines="skip") for f in files], ignore_index=True).dropna()
+        numbers = ["t", "px", "sz"] if feed == "trades" else ["t", "bid", "ask"]
+        rows[numbers] = rows[numbers].apply(pd.to_numeric, errors="coerce")
+        rows = rows.dropna()
+        rows = rows[rows.side.isin(["A", "B"])] if feed == "trades" else rows[(rows.bid > 0) & (rows.ask >= rows.bid)]
+        return rows.astype({"t": "int64"}).reset_index(drop=True)
 
     trades = read("trades").drop_duplicates(["t", "tid"]).sort_values("t", ignore_index=True)
     prices = []

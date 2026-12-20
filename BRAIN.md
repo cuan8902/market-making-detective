@@ -42,12 +42,20 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 
 On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 
+## First look at real data (20 Dec 2026, a Sunday evening, 0.7 hours)
+- 5,721 trades. 3 of the 15 biggest addresses passed, with about 6% of the volume between them.
+- That count is too low to trust: the first version of `mmd.look` only checked the 15 biggest, which made 28% of the trades. It now checks everyone.
+- Several big addresses fail only for being one-sided. Over 0.7 hours that may mean nothing. If it lasts a full day, they may be market makers who balance their position on another exchange, and the rule needs a think.
+
 ## Next step
-Record for a few hours on the laptop, then run `python -m mmd.look`. If fewer than 5 addresses count as market makers, rethink the rules in config.toml (or the coin) before renting the server.
+1. Let the laptop record overnight. Don't rent the server yet.
+2. `git pull`, then `python -m mmd.look` on a full day.
+3. If 5 or more pass, rent the server. If not, settle the rule or the coin first. **Choose the rule before looking at who gets picked off**, or we'd be picking market makers to suit the answer.
 
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
 - The first fake market had a problem on its "quiet" days that we hadn't meant to plant.
 - A one-day exam was unfair: some problems couldn't be seen by anyone. It now uses seven days.
 - Approval requests were first planned for the public repo, where anyone could have read them before he approved.
+- The first `mmd.look` only checked the 15 biggest addresses, so it could miss market makers.
 - One very uncertain market maker could hide everyone else's differences. Fixed with a weighted estimate.

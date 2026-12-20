@@ -52,9 +52,12 @@ class Writer:
                 current[1].close()
             path.parent.mkdir(parents=True, exist_ok=True)
             is_new = not path.exists()
+            cut_off = not is_new and not path.read_bytes().endswith(b"\n")      # a power cut can leave half a line
             f = open(path, "a", encoding="utf-8")
             if is_new:
-                f.write(HEADERS[feed] + "\n")
+                f.write(HEADERS[feed])
+            if is_new or cut_off:
+                f.write("\n")
             self.open_files[feed] = (path, f)
         self.open_files[feed][1].write(",".join(str(x) for x in row) + "\n")
 
