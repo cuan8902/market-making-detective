@@ -1,10 +1,18 @@
-"""Asks for your approval on GitHub. It can ask, but it has no code that can say yes.
+"""Two repos, so that nothing is public until you say yes.
 
-Every night it puts the new results on a side branch called 'nightly' and opens a pull request.
-You read it and press Merge (the GitHub phone app works). Only then does the public page change.
-Until you do, each new night is added to the same request.
+  PRIVATE repo (only you can see it)
+    diaries/        the agents' Word diaries, updated every night
+    for_approval/   last night's results, sent to you as a pull request
 
-Needs two settings on the server: GITHUB_REPO (like yourname/market-making-detective) and GITHUB_TOKEN."""
+  PUBLIC repo (the one on your CV)
+    docs/data/      changes only after you press Merge on that pull request
+
+Every 15 minutes the server runs 'release', which looks for a request you have merged and copies
+exactly that version to the public page. There is no code here that can press Merge.
+
+Settings on the server: GITHUB_REPO, GITHUB_PRIVATE_REPO and GITHUB_TOKEN.
+
+Run:  python -m mmd.publish        check for an approval now"""
 import json
 import os
 import shutil
@@ -15,15 +23,14 @@ import requests
 from . import config
 from .team import TEAM
 
-WORK = config.ROOT / "publish"      # a separate copy of the repo, so the running code is never touched
 BRANCH = "nightly"
 
 
-def git(*args, where=None):
-    done = subprocess.run(["git", *args], cwd=where or WORK, capture_output=True, text=True)
-    if done.returncode:
-        raise RuntimeError(hide(f"git {args[0]} failed: {done.stderr.strip()}"))
-    return done.stdout.strip()
+def setting(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is missing. Add it to /etc/detective.env")
+    return value
 
 
 def hide(text):
@@ -32,51 +39,118 @@ def hide(text):
     return text.replace(token, "***") if token else text
 
 
-def github(method, path, **body):
-    reply = requests.request(method, f"https://api.github.com/repos/{os.environ['GITHUB_REPO']}{path}", timeout=30,
-                             headers={"Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-                                      "Accept": "application/vnd.github+json"},
+def git(where, *args):
+    done = subprocess.run(["git", *args], cwd=where, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(hide(f"git {args[0]} failed: {done.stderr.strip()}"))
+    return done.stdout.strip()
+
+
+def address(repo):
+    return f"https://x-access-token:{setting('GITHUB_TOKEN')}@github.com/{repo}.git"
+
+
+def copy_of(repo):
+    """A fresh working copy, kept apart from the running code."""
+    where = config.ROOT / "publish" / repo.split("/")[1]
+    if not where.exists():
+        where.parent.mkdir(exist_ok=True)
+        git(where.parent, "clone", "-q", address(repo), str(where))
+        git(where, "config", "user.name", "Market Making Detective")
+        git(where, "config", "user.email", "detective@users.noreply.github.com")
+    git(where, "fetch", "-q", "--prune", "origin")
+    return where
+
+
+def github(method, repo, path, **body):
+    reply = requests.request(method, f"https://api.github.com/repos/{repo}{path}", timeout=30,
+                             headers={"Authorization": f"Bearer {setting('GITHUB_TOKEN')}", "Accept": "application/vnd.github+json"},
                              **({"json": body} if method != "GET" else {"params": body}))
     reply.raise_for_status()
     return reply.json()
 
 
+def private_repo():
+    """Refuses to go on if the 'private' repo is in fact public."""
+    repo = setting("GITHUB_PRIVATE_REPO")
+    if not github("GET", repo, "").get("private"):
+        raise RuntimeError(f"{repo} is public. Make it private before anything is saved there.")
+    return repo
+
+
+def commit(where, folder, message):
+    git(where, "add", "-A", folder)
+    if not git(where, "status", "--porcelain", "--", folder):
+        return False
+    git(where, "commit", "-q", "-m", message)
+    return True
+
+
+def save_diaries(date):
+    """Puts the Word diaries in the private repo. No approval needed, because only you can see them."""
+    where = copy_of(private_repo())
+    git(where, "checkout", "-q", "-B", "main", "origin/main")
+    (where / "diaries").mkdir(exist_ok=True)
+    for doc in (config.STATE / "diary").glob("*-diary.docx"):
+        shutil.copy(doc, where / "diaries" / doc.name)
+    if commit(where, "diaries", f"Diaries for {date}"):
+        git(where, "push", "-q", "origin", "main")
+        return "saved"
+    return "nothing new"
+
+
 def summary(r):
     new = [c for c in r["cases"] if c["made_on"] == r["up_to"]]
     tested = [c for c in r["cases"] if c["tested_on"] == r["up_to"]]
-    lines = [f"**{r['coin']}, up to {r['up_to']}** ({r['days']} days, {len(r['makers'])} market makers)", "",
-             "**New claims**", *([f"- {c['agent']}: {c['claim']} ({c['confidence']:.0%} sure)" for c in new] or ["- none"]), "",
-             "**Tested today**", *([f"- {c['status']}: {c['claim']}" for c in tested] or ["- none"]), "",
-             "Press **Merge** to make this public. Close it to say no."]
-    return "\n".join(lines)
+    return "\n".join([f"**{r['coin']}, up to {r['up_to']}** ({r['days']} days, {len(r['makers'])} market makers)", "",
+                      "**New claims**", *([f"- {c['agent']}: {c['claim']} ({c['confidence']:.0%} sure)" for c in new] or ["- none"]), "",
+                      "**Tested today**", *([f"- {c['status']}: {c['claim']}" for c in tested] or ["- none"]), "",
+                      "The full story is in the `diaries` folder.", "",
+                      "Press **Merge** to make this public within 15 minutes. **Close** it to say no."])
 
 
 def ask_for_approval(date):
-    repo, token = os.environ["GITHUB_REPO"], os.environ["GITHUB_TOKEN"]
-    url = os.environ.get("GITHUB_URL", f"https://x-access-token:{token}@github.com/{repo}.git")
-    if not WORK.exists():
-        git("clone", "-q", url, str(WORK), where=config.ROOT)
-        git("config", "user.name", "Market Making Detective")
-        git("config", "user.email", "detective@users.noreply.github.com")
-    git("fetch", "-q", "--prune", "origin")
-    waiting = github("GET", "/pulls", state="open", head=f"{repo.split('/')[0]}:{BRANCH}")
-    git("checkout", "-q", "-B", BRANCH, f"origin/{BRANCH}" if waiting else "origin/main")
-
+    """Sends last night's results to you as a pull request. An unanswered one is updated, not repeated."""
+    repo = private_repo()
+    where = copy_of(repo)
+    waiting = github("GET", repo, "/pulls", state="open", head=f"{repo.split('/')[0]}:{BRANCH}")
+    git(where, "checkout", "-q", "-B", BRANCH, f"origin/{BRANCH}" if waiting else "origin/main")
     results = json.loads((config.STATE / "outbox" / "results.json").read_text())
-    data = WORK / "docs" / "data"
-    data.mkdir(parents=True, exist_ok=True)
-    (data / "results.json").write_text(json.dumps(results, indent=1))
-    for name in TEAM:                                    # a public copy of each brain, so dates can be checked
+    out = where / "for_approval"
+    (out / "brains").mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(json.dumps(results, indent=1))
+    for name in TEAM:                                    # a copy of each brain, so anyone can check the dates later
         brain = config.STATE / "brains" / f"{name}.json"
         if brain.exists():
-            (data / "brains").mkdir(exist_ok=True)
-            shutil.copy(brain, data / "brains" / f"{name}.json")
-    git("add", "docs/data")
-    if not git("status", "--porcelain"):
+            shutil.copy(brain, out / "brains" / f"{name}.json")
+    if not commit(where, "for_approval", f"Results up to {date}"):
         return "nothing new"
-    git("commit", "-q", "-m", f"Results up to {date}")
-    git("push", "-q", "--force", "origin", BRANCH)       # only ever this side branch, never main
+    git(where, "push", "-q", "--force", "origin", BRANCH)
+    about = {"title": f"Results up to {date}", "body": summary(results)}
     if waiting:
-        github("PATCH", f"/pulls/{waiting[0]['number']}", title=f"Results up to {date}", body=summary(results))
+        github("PATCH", repo, f"/pulls/{waiting[0]['number']}", **about)
         return waiting[0]["html_url"]
-    return github("POST", "/pulls", title=f"Results up to {date}", head=BRANCH, base="main", body=summary(results))["html_url"]
+    return github("POST", repo, "/pulls", head=BRANCH, base="main", **about)["html_url"]
+
+
+def release():
+    """Copies the version you approved to the public page, once."""
+    repo, public = private_repo(), setting("GITHUB_REPO")
+    closed = github("GET", repo, "/pulls", state="closed", head=f"{repo.split('/')[0]}:{BRANCH}", sort="updated", direction="desc")
+    approved = max((p for p in closed if p["merged_at"]), key=lambda p: p["merged_at"], default=None)
+    marker = config.STATE / "released.txt"
+    if approved is None or (marker.exists() and marker.read_text() == approved["merge_commit_sha"]):
+        return "nothing approved since last time"
+    source, target = copy_of(repo), copy_of(public)
+    git(source, "checkout", "-q", "--detach", approved["merge_commit_sha"])
+    git(target, "checkout", "-q", "-B", "main", "origin/main")
+    shutil.copytree(source / "for_approval", target / "docs" / "data", dirs_exist_ok=True)
+    if commit(target, "docs/data", f"{approved['title']} (approved {approved['merged_at'][:10]})"):
+        git(target, "push", "-q", "origin", "main")
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(approved["merge_commit_sha"])
+    return f"published: {approved['title']}"
+
+
+if __name__ == "__main__":
+    print(release())

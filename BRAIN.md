@@ -14,7 +14,8 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 | The sceptic is code, not AI | One AI checking another shares its blind spots |
 | Claims are tested once, on the 7 days after they're made | Stops us explaining the past and calling it a prediction |
 | AI must beat a simple-rules opponent | Otherwise the AI isn't adding anything |
-| Agents run alone, Cúán approves what goes public | His name is on it |
+| Agents run alone, Cúán approves what goes public | His name is on it. Results wait in a private repo, because requests in a public repo can be read by anyone |
+| One Word diary per agent, private | So he can follow each day. Steps and numbers come from the code's log, and only "In its own words" is the AI |
 | Paper trading only, for good | No code here can send an order |
 | Public on GitHub from day one | Dated predictions can't be faked afterwards |
 
@@ -30,6 +31,9 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] Simple rules have sat the practice exam (score in docs/data/exam.json)
 - [x] Live feed checked on Cúán's laptop: in 2 minutes, 149 trades, 86 addresses, side letter 100% OK
 - [ ] At least 5 real market makers found: `python -m mmd.look` after an hour or more of recording
+- [x] Code on GitHub
+- [x] Word diaries and private approval built, tested with a stand-in for the AI and for GitHub
+- [ ] Private repo `market-making-diary` created (with a README)
 - [ ] Server rented and recording
 - [ ] Agents run with the real AI. **They never have been**, only with a stand-in
 - [ ] AI agents sit the practice exam, then the final
@@ -43,4 +47,5 @@ Record for a few hours on the laptop, then run `python -m mmd.look`. If fewer th
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
 - The first fake market had a problem on its "quiet" days that we hadn't meant to plant.
 - A one-day exam was unfair: some problems couldn't be seen by anyone. It now uses seven days.
+- Approval requests were first planned for the public repo, where anyone could have read them before he approved.
 - One very uncertain market maker could hide everyone else's differences. Fixed with a weighted estimate.

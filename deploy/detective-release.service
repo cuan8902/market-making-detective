@@ -1,0 +1,9 @@
+[Unit]
+Description=Market Making Detective: publish anything that has been approved
+
+[Service]
+Type=oneshot
+User=detective
+WorkingDirectory=/opt/market-making-detective
+EnvironmentFile=/etc/detective.env
+ExecStart=/opt/market-making-detective/.venv/bin/python -m mmd.publish

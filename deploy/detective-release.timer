@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for approvals every 15 minutes
+
+[Timer]
+OnCalendar=*:5/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

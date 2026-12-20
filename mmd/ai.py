@@ -32,8 +32,11 @@ INVESTIGATOR_TOOLS = [
                       "confidence": {"type": "number", "description": "0.5 to 0.99: the chance this is proven"},
                       "claim": {"type": "string", "description": "One plain-English sentence"}},
                       "required": ["maker", "condition", "direction", "confidence", "claim"]}},
-    {"name": "finish", "description": "Ends the night. Finishing with no claim is fine when nothing stands out.",
-     "input_schema": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"]}},
+    {"name": "finish", "description": "Ends the night and writes your diary. Finishing with no claim is fine when nothing stands out.",
+     "input_schema": {"type": "object", "properties": {
+         "summary": {"type": "string", "description": "3 to 6 sentences for a student who wasn't there: what you looked at, why, and what you concluded"},
+         "worth_noticing": {"type": "string", "description": "Anything unusual or useful, even if unproven. Say so if unproven. Leave empty if nothing"},
+         "next_time": {"type": "string", "description": "One sentence: what you'd look at next"}}, "required": ["summary", "worth_noticing", "next_time"]}},
 ]
 
 
@@ -80,7 +83,7 @@ class Investigator:
         self.claims.append(self.brain.add_case(self.date, case))
         return f"Recorded as {self.claims[-1]['id']}. It will be tested on the next 7 days."
 
-    def finish(self, reason):
+    def finish(self, summary, worth_noticing="", next_time=""):
         self.done = True
         return "Good night."
 

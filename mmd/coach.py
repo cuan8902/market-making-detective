@@ -49,7 +49,7 @@ class Coach:
         self.brain.add_note(self.date, text)
         return "saved"
 
-    def finish(self, reason):
+    def finish(self, summary, worth_noticing="", next_time=""):
         self.done = True
         return "Good night."
 

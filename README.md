@@ -13,7 +13,8 @@ A market maker earns the gap between its buying and selling prices. It loses whe
 3. **Investigate.** Two agents each own one of those numbers and can't see the other's.
 4. **Test.** Each claim gets one verdict, from the 7 days after it was made. The test compares a market maker with its own normal and with everyone else (`mmd/evidence.py`). It is plain statistics, with no AI.
 5. **Use it.** Once a claim is proven, a coach agent turns it into a rule for a paper market maker, which is replayed with and without the rule.
-6. **Publish**, after a person approves.
+6. **Keep a diary.** Each agent has its own Word document with a plain-English entry for every night (`mmd/diary.py`). The steps and numbers come from the code's log, and the AI's own summary is kept separate.
+7. **Publish**, after a person approves. Until then the results sit in a private repo (`mmd/publish.py`).
 
 | Agent | Owns | Can't see |
 |---|---|---|
@@ -45,7 +46,9 @@ python3 -m venv .venv && source .venv/bin/activate     # needs Python 3.11 or ne
 pip install -r requirements.txt
 pytest                              # about a minute and a half
 python -m mmd.recorder --check      # 2 minutes: is the live feed working?
+python -m mmd.look                  # who counts as a market maker in today's recording?
 python -m mmd.example               # fills the web page with example data
+python -m mmd.example --diaries examples     # three example diaries
 python -m mmd.exam                  # the simple rules sit the practice paper
 ```
 Server setup is in [SETUP.md](SETUP.md).

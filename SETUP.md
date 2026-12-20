@@ -36,18 +36,24 @@ nano /etc/detective.env
 |---|---|
 | `ANTHROPIC_API_KEY` | platform.claude.com. Set a monthly spending limit there too, as a second safety net |
 | `GITHUB_REPO` | `cuan8902/market-making-detective` |
-| `GITHUB_TOKEN` | GitHub, Settings, Developer settings, Fine-grained tokens. **This repo only**, with "Contents" and "Pull requests" set to read and write |
+| `GITHUB_PRIVATE_REPO` | `cuan8902/market-making-diary`. Create it first: **Private**, with "Add a README" ticked so it isn't empty |
+| `GITHUB_TOKEN` | GitHub, Settings, Developer settings, Fine-grained tokens. **These two repos only**, with "Contents" and "Pull requests" set to read and write |
 
 ## 5. Turn on the web page
 GitHub repo, Settings, Pages, "Deploy from a branch", `main`, folder `/docs`.
 
 ## Every morning
-You get a pull request with last night's results. Read it, then press **Merge** to publish or **Close** to say no.
+In the **private** repo, `market-making-diary`:
+- **`diaries`** has one Word document per agent, newest day first. Click one, then the download button, and it opens in Word.
+- **Pull requests** has last night's results. Press **Merge** and the public page updates within 15 minutes. Press **Close** to say no. If you do nothing, nothing is published, and the next night is added to the same request.
+
+Try to answer within a few days. A prediction only counts as dated proof if it's public before its 7-day test ends.
 
 ## If something looks wrong
 ```bash
 systemctl status detective-recorder            # is it recording?
 journalctl -u detective-nightly --since today  # what did last night's run say?
+journalctl -u detective-release -n 20          # was my approval picked up?
 systemctl start detective-nightly              # try again (it won't repeat claims)
 df -h /                                        # is the disk filling up?
 ```

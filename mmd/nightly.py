@@ -4,7 +4,8 @@
   2. The sceptic tests every claim that is 7 days old.
   3. The spread and picked-off agents each investigate the last 7 days.
   4. The coach suggests a rule, if it has been unlocked.
-  5. Write the results and open a request for your approval. Nothing goes public without it.
+  5. Each agent's Word diary gets a new entry.
+  6. Save the diaries, and ask for your approval, in the PRIVATE repo. Nothing goes public without it.
 
 Run:  python -m mmd.nightly                    yesterday (UTC)
       python -m mmd.nightly --date 2027-01-15
@@ -18,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
-from . import ai, coach, config, makers, paper, split, stats
+from . import ai, coach, config, diary, makers, paper, split, stats
 from .brain import Brain
 from .evidence import excess, judge, key
 from .load import compress_day, load_day, price_at
@@ -117,27 +118,45 @@ def recorded_days(dates):
 
 
 def run_agents(date, cfg, client):
-    """Steps 3 and 4. If one agent breaks, the others still run."""
+    """Steps 3 to 5. If one agent breaks, the others still run, and its diary says what went wrong."""
     fills, dates = window(date, 7)
+    note = json.loads(fills_path(date).with_name(f"{date}.json").read_text())
+    facts = [f"Looked at {len(fills):,} trades by {fills.maker.nunique()} market makers over {len(dates)} day{'s' * (len(dates) > 1)}.",
+             f"The newest day had {note['trades']:,} trades. " + (f"{note['lost_to_gaps']:.1%} were ignored because a connection had dropped."
+                                                                  if note["lost_to_gaps"] else "The recording had no gaps.")]
     report, taken = {}, {key(c) for n in INVESTIGATORS for c in Brain(n).cases("waiting")}
-    for name in INVESTIGATORS:
+
+    def one_night(name, work):
+        before, claims, log, problem, seen = ai.spent_this_month(), [], [], None, None
         try:
-            claims, log, brain = ai.investigate(name, fills, date, client, cfg, taken)
+            claims, log, brain, seen = work()
             brain.save()
-            taken |= {key(c) for c in claims}
             report[name] = {"claims": [c["id"] for c in claims], "steps": len(log)}
-        except Exception:
+            if not any(e.get("tool") == "finish" for e in log):
+                problem = "It stopped before writing its own summary tonight."
+        except Exception as e:
             report[name] = {"error": traceback.format_exc(limit=3)}
+            problem = f"Something broke tonight ({type(e).__name__}), so there is no full entry. The other agents weren't affected."
+        cost = f"AI cost tonight: ${ai.spent_this_month() - before:.3f}."
+        diary.add_day(name, date, log, claims, seen, [*facts, cost], problem)
+        return claims
+
+    for name in INVESTIGATORS:
+        def work():
+            claims, log, brain = ai.investigate(name, fills, date, client, cfg, taken)
+            return claims, log, brain, fills[["t", "maker", "notional", TEAM[name]["owns"], *makers.CONDITIONS]]
+        taken |= {key(c) for c in one_night(name, work)}
+
     lessons = [c for n in INVESTIGATORS for c in Brain(n).cases("proven")]
     if len(lessons) < cfg["coach"]["unlock_after_lessons"]:
         report["coach"] = {"waiting": "no proven lessons yet"}
+        diary.add_day("coach", date, [], problem="Still switched off. It starts when the first claim is proven, which takes at least 7 days.")
         return report
-    try:
+
+    def work():
         log, brain = coach.coach(recorded_days(dates), lessons, date, client, cfg)
-        brain.save()
-        report["coach"] = {"steps": len(log)}
-    except Exception:
-        report["coach"] = {"error": traceback.format_exc(limit=3)}
+        return [c for c in brain.data["cases"] if c["made_on"] == date], log, brain, None
+    one_night("coach", work)
     return report
 
 
@@ -197,11 +216,14 @@ def main():
             import anthropic
             print("agents:", json.dumps(run_agents(args.date, cfg, anthropic.Anthropic()), indent=1))
             print(f"AI spending this month: ${ai.spent_this_month():.2f}")
+    for name in TEAM:
+        diary.build(name)
     out = config.STATE / "outbox" / "results.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(results(args.date, cfg), indent=1))
     if not args.no_publish:
         from . import publish
+        print("diaries:", publish.save_diaries(args.date))
         print("approval request:", publish.ask_for_approval(args.date))
 
 

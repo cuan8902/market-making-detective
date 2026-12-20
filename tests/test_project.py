@@ -8,16 +8,18 @@ import numpy as np
 import pandas as pd
 import pytest
 import websockets
+from docx import Document
 
-from mmd import ai, coach, config, exam, look, makers, nightly, paper, publish, recorder, split, team
+from mmd import ai, coach, config, diary, exam, look, makers, nightly, paper, publish, recorder, split, team
 from mmd.brain import Brain
 from mmd.evidence import excess, judge
-from mmd.example import save_as_recording
+from mmd.example import ScriptedAI, save_as_recording
 from mmd.fake_market import MAKERS, Problem, make_day, make_week
 from mmd.load import load_day, price_at, price_before
 from mmd.stats import average_bps, shrink
 
 CFG = config.load()
+DONE = {"summary": "I looked around.", "worth_noticing": "", "next_time": "Look again."}
 
 
 @pytest.fixture
@@ -130,32 +132,20 @@ def test_the_same_claim_cannot_be_made_twice(fills, home):
     assert "Recorded" in box.make_claim(**claim) and "already waiting" in box.make_claim(**claim)
 
 
-class PretendAI:
-    """Stands in for the real AI, so the loop can be tested for free. It follows a script."""
-    def __init__(self, script):
-        self.script, self.messages, self.seen = iter(script), self, []
-
-    def create(self, **asked):
-        self.seen.append(asked)
-        name, given = next(self.script)
-        block = SimpleNamespace(type="tool_use", name=name, input=given, id="1")
-        return SimpleNamespace(content=[block], usage=SimpleNamespace(input_tokens=1_000_000, output_tokens=0))
-
-
 def test_agent_loop_survives_mistakes_and_stops(fills, home):
     script = [("breakdown", {"by": "nonsense"}), ("delete_everything", {}),
               ("make_claim", dict(maker=MAKERS[1], condition={"speed": "fast"}, direction="worse", confidence=2, claim="Maker B is slow")),
-              ("finish", {"reason": "done"})]
+              ("finish", DONE)]
     cfg = CFG | {"ai": CFG["ai"] | {"monthly_budget_usd": 1e9}}
-    claims, log, _ = ai.investigate("picked_off", fills, "d", PretendAI(script), cfg)
+    claims, log, _ = ai.investigate("picked_off", fills, "d", ScriptedAI(script), cfg)
     assert len(log) == 4 and claims[0]["confidence"] == 0.99 and "No tool" in log[1]["answer"]
 
 
 def test_agents_stop_at_the_budget(fills, home):
-    cfg = CFG | {"ai": CFG["ai"] | {"monthly_budget_usd": 0.9}}
-    pretend = PretendAI([("breakdown", {"by": "hour"})] * 50)
+    cfg = CFG | {"ai": CFG["ai"] | {"monthly_budget_usd": 0.002}}
+    pretend = ScriptedAI([("breakdown", {"by": "hour"})] * 50)
     _, log, _ = ai.investigate("picked_off", fills, "d", pretend, cfg)
-    assert log[-1] == {"stopped": "monthly budget reached"} and len(pretend.seen) == 2      # 50 cents a call
+    assert log[-1] == {"stopped": "monthly budget reached"} and len(pretend.seen) == 2      # each call costs $0.00115
 
 
 # --- our own market maker ---------------------------------------------------------------
@@ -229,10 +219,10 @@ def test_two_weeks_of_nights(home):
     cfg = CFG | {"ai": CFG["ai"] | {"monthly_budget_usd": 1e9}}
     for d in dates[:7]:
         nightly.process_day(d, cfg)
-    quiet = [("finish", {"reason": "nothing"})]
-    report = nightly.run_agents(dates[6], cfg, PretendAI(quiet + [
+    quiet = [("finish", DONE)]
+    report = nightly.run_agents(dates[6], cfg, ScriptedAI(quiet + [
         ("make_claim", dict(maker="Maker B", condition={"speed": "fast"}, direction="worse", confidence=.9, claim="Maker B suffers in fast markets")),
-        ("finish", {"reason": "done"})]))
+        ("finish", DONE)]))
     assert report["picked_off"]["claims"] == ["picked_off-001"] and "waiting" in report["coach"]
     for d in dates[7:13]:
         nightly.process_day(d, cfg)
@@ -240,41 +230,94 @@ def test_two_weeks_of_nights(home):
     nightly.process_day(dates[13], cfg)
     verdict, = nightly.judge_claims(dates[13], cfg)
     assert verdict["status"] == "proven"
-    report = nightly.run_agents(dates[13], cfg, PretendAI(quiet * 2 + [
+    report = nightly.run_agents(dates[13], cfg, ScriptedAI(quiet * 2 + [
         ("submit_rule", dict(lesson="picked_off-001", condition={"speed": "fast"}, action="widen", times=2, claim="Widen", confidence=.7)),
-        ("finish", {"reason": "done"})]))
+        ("finish", DONE)]))
     assert "error" not in report["coach"] and Brain("coach").cases("waiting")[0]["rule"]["times"] == 2
+    read = lambda name: "\n".join(p.text for p in Document(diary.build(name)).paragraphs)
+    picked = read("picked_off")
+    assert "Proven: “Maker B suffers in fast markets”" in picked and "Claimed: Maker B suffers" in picked
+    assert picked.index("14 January 2030") < picked.index("7 January 2030")             # newest first
+    assert "Maker B suffers" not in read("spread") and "Still switched off" in read("coach") and "2 times wider" in read("coach")
     page = nightly.results(dates[13], cfg)
     assert page["score"] == {"tested": 1, "proven": 1, "expected_by_luck": 0.01} and not page["example"]
     json.dumps(page, allow_nan=False)
 
 
-def test_publishing_only_touches_the_side_branch(home, monkeypatch):
-    """Uses a pretend GitHub: a local repo, plus a list of the requests we would have sent."""
-    remote, seed = home / "remote.git", home / "seed"
-    run = lambda *a, cwd=home: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
-    run("git", "init", "-q", "--bare", "-b", "main", str(remote))
-    run("git", "clone", "-q", str(remote), str(seed))
-    (seed / "README.md").write_text("hi")
-    for a in (["checkout", "-q", "-B", "main"], ["add", "."], ["-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "first"], ["push", "-q", "origin", "main"]):
-        run("git", *a, cwd=seed)
-    main_before, sent = run("git", "rev-parse", "main", cwd=remote), []
+def test_a_broken_agent_still_gets_a_diary(home):
+    save_as_recording(make_day(1, date="2030-01-01"), config.RAW)
+    nightly.process_day("2030-01-01", CFG)
+    report = nightly.run_agents("2030-01-01", CFG, ScriptedAI([]))          # the pretend AI fails at once
+    assert "error" in report["spread"] and "error" in report["picked_off"]
+    assert "Something broke tonight" in "\n".join(p.text for p in Document(diary.build("spread")).paragraphs)
 
-    def pretend(method, path, **body):
-        sent.append((method, path))
+
+def test_a_rule_reads_the_same_however_the_number_was_typed():
+    rule = {"condition": {"speed": "fast"}, "action": "widen"}
+    assert diary.rule_words(rule | {"times": 2}) == diary.rule_words(rule | {"times": 2.0}) == "quote 2 times wider when the market is moving fast"
+
+
+def test_odd_characters_do_not_break_word(home):
+    diary.add_day("spread", "2030-01-01", [{"tool": "finish", "asked": {"summary": "a\x00b\x0bc"}, "answer": ""}])
+    assert "abc" in "\n".join(p.text for p in Document(diary.build("spread")).paragraphs)
+
+
+def test_nothing_is_public_until_it_is_approved(home, monkeypatch):
+    """Two local repos stand in for GitHub. We play the part of the person pressing Merge."""
+    run = lambda *a, cwd=home: subprocess.run(a, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    me = ["-c", "user.name=x", "-c", "user.email=x@x"]
+    for name in ("public", "private"):
+        run("git", "init", "-q", "--bare", "-b", "main", str(home / f"{name}.git"))
+        run("git", "clone", "-q", str(home / f"{name}.git"), str(home / f"seed-{name}"))
+        (home / f"seed-{name}" / "README.md").write_text("hi")
+        for a in (["checkout", "-q", "-B", "main"], ["add", "."], [*me, "commit", "-qm", "first"], ["push", "-q", "origin", "main"]):
+            run("git", *a, cwd=home / f"seed-{name}")
+    state = {"private": True, "open": [], "closed": [], "calls": []}
+
+    def pretend(method, repo, path, **body):
+        state["calls"].append((method, repo, path))
+        if path == "":
+            return {"private": state["private"]}
         if method == "GET":
-            return [{"number": 1, "html_url": "u"}] if ("POST", "/pulls") in sent else []
+            return state[body["state"]]
+        if method == "POST":
+            state["open"] = [{"number": 1, "html_url": "u", "title": body["title"]}]
         return {"html_url": "u"}
-    monkeypatch.setattr(publish, "WORK", home / "publish")
     monkeypatch.setattr(publish, "github", pretend)
-    for k, v in {"GITHUB_REPO": "me/x", "GITHUB_TOKEN": "secret", "GITHUB_URL": str(remote)}.items():
+    monkeypatch.setattr(publish, "address", lambda repo: str(home / f"{repo.split('/')[1]}.git"))
+    for k, v in {"GITHUB_REPO": "me/public", "GITHUB_PRIVATE_REPO": "me/private", "GITHUB_TOKEN": "secret"}.items():
         monkeypatch.setenv(k, v)
+    head = lambda repo, branch="main": run("git", "rev-parse", branch, cwd=home / f"{repo}.git")
+    show = lambda repo, file: run("git", "show", f"main:{file}", cwd=home / f"{repo}.git")
+    before = head("public")
+
+    diary.add_day("spread", "2030-01-01", [], problem="hello")
+    diary.build("spread")
     out = config.STATE / "outbox" / "results.json"
     out.parent.mkdir(parents=True)
-    for n, date in enumerate(("2030-01-01", "2030-01-02")):
+    for date in ("2030-01-01", "2030-01-02"):
         out.write_text(json.dumps({"coin": "BTC", "up_to": date, "days": 1, "makers": [], "cases": []}))
+        publish.save_diaries(date)
         assert publish.ask_for_approval(date) == "u"
-    assert run("git", "rev-parse", "main", cwd=remote) == main_before
-    assert run("git", "rev-list", "--count", "nightly", cwd=remote) == "3"       # both nights kept, dates and all
-    assert [m for m, _ in sent] == ["GET", "POST", "GET", "PATCH"]
+    assert "Spread-agent-diary.docx" in run("git", "ls-tree", "-r", "--name-only", "main", cwd=home / "private.git")
+    assert publish.release() == "nothing approved since last time" and head("public") == before
+    assert {repo for m, repo, _ in state["calls"] if m != "GET"} == {"me/private"}
+
+    run("git", "fetch", "-q", cwd=home / "seed-private")                     # now we press Merge
+    run("git", "reset", "-q", "--hard", "origin/main", cwd=home / "seed-private")
+    run("git", *me, "merge", "-q", "--no-ff", "-m", "yes", "origin/nightly", cwd=home / "seed-private")
+    run("git", "push", "-q", "origin", "main", cwd=home / "seed-private")
+    state["open"], state["closed"] = [], [
+        {"merged_at": None, "merge_commit_sha": "nope", "title": "One we said no to"},
+        {"merged_at": "2030-01-02T09:00:00Z", "merge_commit_sha": head("private"), "title": "Results up to 2030-01-02"}]
+    out.write_text(json.dumps({"coin": "BTC", "up_to": "2030-01-03", "days": 1, "makers": [], "cases": []}))
+    publish.ask_for_approval("2030-01-03")                                   # a newer night is waiting, not approved
+    assert publish.release() == "published: Results up to 2030-01-02"
+    assert json.loads(show("public", "docs/data/results.json"))["up_to"] == "2030-01-02"
+    assert "diaries" not in run("git", "ls-tree", "-r", "--name-only", "main", cwd=home / "public.git")
+    assert publish.release() == "nothing approved since last time"
+
+    state["private"] = False
+    with pytest.raises(RuntimeError, match="is public"):
+        publish.save_diaries("2030-01-04")
     assert publish.hide("x secret x") == "x *** x"
