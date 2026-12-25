@@ -25,12 +25,12 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - **Coach** owns the rules for our own market maker. Locked until one lesson is proven.
 - **Plain code** owns the sums, the statistics, the spending limit and the approval request.
 
-## Where things stand (20 Dec 2026)
+## Where things stand (25 Dec 2026)
 - [x] All the code is written, and tested on computer-made data
 - [x] Example results page with the 3D graph
 - [x] Simple rules have sat the practice exam (score in docs/data/exam.json)
 - [x] Live feed checked on Cúán's laptop: in 2 minutes, 149 trades, 86 addresses, side letter 100% OK
-- [ ] At least 5 real market makers found: `python -m mmd.look` after an hour or more of recording
+- [x] At least 5 real market makers found: 11 on 23 Dec, 10 on 24 Dec (full days, rule unchanged)
 - [x] Code on GitHub
 - [x] Word diaries and private approval built, tested with a stand-in for the AI and for GitHub
 - [ ] Private repo `market-making-diary` created (with a README)
@@ -42,15 +42,27 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 
 On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 
-## First look at real data (20 Dec 2026, a Sunday evening, 0.7 hours)
-- 5,721 trades. 3 of the 15 biggest addresses passed, with about 6% of the volume between them.
-- That count is too low to trust: the first version of `mmd.look` only checked the 15 biggest, which made 28% of the trades. It now checks everyone.
-- Several big addresses fail only for being one-sided. Over 0.7 hours that may mean nothing. If it lasts a full day, they may be market makers who balance their position on another exchange, and the rule needs a think.
+## Real data so far (Cúán's Mac, rule unchanged)
+| Day | Hours really recorded | Market makers |
+|---|---|---|
+| 20 Dec | 0.7 | 3 (old code, top 15 only) |
+| 22 Dec | about 6 (laptop asleep the rest) | not trusted |
+| 23 Dec | 24 | 11 |
+| 24 Dec | 24 | 10 |
+| 25 Dec | 15.5 so far | 6 (partial day) |
+
+- The same 5 pass on 23, 24 and 25 Dec: 0xecb63caa, 0xa382fa9f, 0x4e60e3a4, 0x7b7f72a2, 0x49ba9baa. We don't know who is behind any of them.
+- 0xc179e039 passed before and failed on 25 Dec. Watch whether that lasts.
+- Weakness: "active enough" counts any hour with a trade, even an hour that was barely recorded. So a day with gaps can let people through too easily. Fix not decided; the rule is unchanged.
+- Weakness: 23 Dec had 11 pass but `max_makers = 10`, so the agents would drop one. Fine for now, but say so if asked.
+- 23 Dec was meant to stay unseen as the check day for a rule change. It has now been looked at, so if the rule changes, the check day must be a new day (the first full server day).
+- Lesson: check `git log -1` on the Mac before trusting a result. On 24 Dec it was still running the old top-15 code.
 
 ## Next step
-1. Let the laptop record overnight. Don't rent the server yet.
-2. `git pull`, then `python -m mmd.look` on a full day.
-3. If 5 or more pass, rent the server. If not, settle the rule or the coin first. **Choose the rule before looking at who gets picked off**, or we'd be picking market makers to suit the answer.
+1. Rent the server and start recording (SETUP.md, steps 2 to 5). Waiting for Cúán's go-ahead.
+2. Create the private repo `market-making-diary`, then put the keys in `/etc/detective.env` on the server himself.
+3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
+4. First night with the real AI. It has never run with the real AI, only a stand-in.
 
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
@@ -59,3 +71,4 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - Approval requests were first planned for the public repo, where anyone could have read them before he approved.
 - The first `mmd.look` only checked the 15 biggest addresses, so it could miss market makers.
 - One very uncertain market maker could hide everyone else's differences. Fixed with a weighted estimate.
+- We trusted results without checking the Mac had the latest code, or how many hours were really recorded (22 Dec looked like 23 hours, but was about 6).
