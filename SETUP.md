@@ -15,7 +15,7 @@ python -m mmd.look
 ```
 
 ## 2. Rent a server
-- Ubuntu 24.04, 2 processors, **4 GB of memory**, 40 GB of disk or more.
+- Ubuntu 24.04, 2 processors, **4 GB of memory**, 40 GB of disk or more. Hetzner's CX23 (Cost-Optimized, x86) is about €8 a month including VAT, but it's often sold out in some locations, so try another one.
 - Choose a location in the EU. Binance blocks some countries, including the US.
 - Add an SSH key when you create it, rather than using a password.
 
@@ -34,10 +34,18 @@ nano /etc/detective.env
 ```
 | Line | Where it comes from |
 |---|---|
-| `ANTHROPIC_API_KEY` | platform.claude.com. Set a monthly spending limit there too, as a second safety net |
+| `ANTHROPIC_API_KEY` | platform.claude.com, then Keys, Create key, "Somewhere else". It starts `sk-ant-` and is shown only once. Turn **auto-reload off** and set a spend limit, as a second safety net |
 | `GITHUB_REPO` | `cuan8902/market-making-detective` |
 | `GITHUB_PRIVATE_REPO` | `cuan8902/market-making-diary`. Create it first: **Private**, with "Add a README" ticked so it isn't empty |
 | `GITHUB_TOKEN` | GitHub, Settings, Developer settings, Fine-grained tokens. **These two repos only**, with "Contents" and "Pull requests" set to read and write |
+
+Check without showing the keys:
+```bash
+awk -F= '{print $1, (length($2)>0 ? "filled" : "EMPTY")}' /etc/detective.env
+```
+Never take a screenshot of this file, or of a page showing a key. If you do, delete that key and make a new one.
+
+If the server started partway through a day, pause the first night so the agents don't start on a short day: `systemctl disable --now detective-nightly.timer`, then `systemctl enable --now detective-nightly.timer` the next day.
 
 ## 5. Turn on the web page
 GitHub repo, Settings, Pages, "Deploy from a branch", `main`, folder `/docs`.

@@ -33,8 +33,9 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] At least 5 real market makers found: 11 on 23 Dec, 10 on 24 Dec (full days, rule unchanged)
 - [x] Code on GitHub
 - [x] Word diaries and private approval built, tested with a stand-in for the AI and for GitHub
-- [ ] Private repo `market-making-diary` created (with a README)
-- [ ] Server rented and recording
+- [x] Private repo `market-making-diary` created (with a README)
+- [x] Server rented and recording (25 Dec, 20:26 UTC). Keys in `/etc/detective.env`, all three tested OK. Web page turned on
+- [ ] Nightly timer back on (paused on 25 Dec so the first AI night isn't a 4-hour day)
 - [ ] Agents run with the real AI. **They never have been**, only with a stand-in
 - [ ] AI agents sit the practice exam, then the final
 - [ ] First real results approved
@@ -58,11 +59,17 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - 23 Dec was meant to stay unseen as the check day for a rule change. It has now been looked at, so if the rule changes, the check day must be a new day (the first full server day).
 - Lesson: check `git log -1` on the Mac before trusting a result. On 24 Dec it was still running the old top-15 code.
 
+## The server
+- Hetzner CX23 in Nuremberg: x86, 2 processors, 4 GB, 40 GB disk, Ubuntu 24.04. About €7.40 a month including VAT, plus €0.62 for the IPv4 address.
+- Log in from the Mac with `ssh root@<server IP>` (SSH key, no password). The IP is in the Hetzner console, and is kept out of this public repo on purpose.
+- The AI is limited three ways: $10 a month in config.toml, auto-reload off, and only $20 of credit loaded.
+- The GitHub token works only on the two repos, with Contents and Pull requests set to read and write. It expires on about 25 Mar 2027, so renew it before then.
+
 ## Next step
-1. Rent the server and start recording (SETUP.md, steps 2 to 5). Waiting for Cúán's go-ahead.
-2. Create the private repo `market-making-diary`, then put the keys in `/etc/detective.env` on the server himself.
+1. On 26 Dec, Cúán turns the nightly run back on: `systemctl enable --now detective-nightly.timer`. Its first run (00:20 UTC on 27 Dec) uses the first full server day.
+2. Morning of 27 Dec: read the first real diaries and the approval request in `market-making-diary`. Check the run log with `journalctl -u detective-nightly --since yesterday`.
 3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
-4. First night with the real AI. It has never run with the real AI, only a stand-in.
+4. Stop recording on the Mac once the server has a full day.
 
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
@@ -72,3 +79,4 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - The first `mmd.look` only checked the 15 biggest addresses, so it could miss market makers.
 - One very uncertain market maker could hide everyone else's differences. Fixed with a weighted estimate.
 - We trusted results without checking the Mac had the latest code, or how many hours were really recorded (22 Dec looked like 23 hours, but was about 6).
+- A GitHub token was shown in a chat screenshot while setting up. It was deleted and replaced at once. Never screenshot a page or file that shows a key.
