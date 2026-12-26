@@ -131,14 +131,15 @@ def run_agents(date, cfg, client):
         try:
             claims, log, brain, seen = work()
             brain.save()
-            report[name] = {"claims": [c["id"] for c in claims], "steps": len(log)}
-            if not any(e.get("tool") == "finish" for e in log):
+            report[name] = {"claims": [c["id"] for c in claims], "steps": len(log), "tools": [e.get("tool", "stopped") for e in log],
+                            "finished": any(e.get("tool") == "finish" for e in log)}
+            if not report[name]["finished"]:
                 problem = "It stopped before writing its own summary tonight."
         except Exception as e:
-            report[name] = {"error": traceback.format_exc(limit=3)}
+            report[name] = {"error": traceback.format_exc(limit=3), "error_type": type(e).__name__}
             problem = f"Something broke tonight ({type(e).__name__}), so there is no full entry. The other agents weren't affected."
-        cost = f"AI cost tonight: ${ai.spent_this_month() - before:.3f}."
-        diary.add_day(name, date, log, claims, seen, [*facts, cost], problem)
+        report[name]["cost_usd"] = round(ai.spent_this_month() - before, 4)
+        diary.add_day(name, date, log, claims, seen, [*facts, f"AI cost tonight: ${report[name]['cost_usd']:.3f}."], problem)
         return claims
 
     for name in INVESTIGATORS:
@@ -151,13 +152,75 @@ def run_agents(date, cfg, client):
     if len(lessons) < cfg["coach"]["unlock_after_lessons"]:
         report["coach"] = {"waiting": "no proven lessons yet"}
         diary.add_day("coach", date, [], problem="Still switched off. It starts when the first claim is proven, which takes at least 7 days.")
-        return report
+        return save_night(date, report)
 
     def work():
         log, brain = coach.coach(recorded_days(dates), lessons, date, client, cfg)
         return [c for c in brain.data["cases"] if c["made_on"] == date], log, brain, None
     one_night("coach", work)
+    return save_night(date, report)
+
+
+def night_path(date):
+    return config.STATE / "nights" / f"{date}.json"
+
+
+def save_night(date, report):
+    """Keeps a record of what each agent did tonight, for the dashboard. It stays on the server;
+    only the safe parts (no error messages) go into results.json."""
+    path = night_path(date)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=1))
     return report
+
+
+def overnight(date, cases):
+    """The dashboard's 'last night' cards: what each agent did, in a form that is safe to publish.
+    Error messages are left out on purpose, because they can show file paths on the server."""
+    report = json.loads(night_path(date).read_text()) if night_path(date).exists() else {}
+    out = {}
+    for name in TEAM:
+        r = report.get(name, {})
+        status = ("broke" if "error" in r else "switched off" if "waiting" in r
+                  else "ran" if "steps" in r else "did not run")
+        out[name] = {"status": status, "steps": r.get("steps", 0), "tools": r.get("tools", []),
+                     "finished": r.get("finished", False), "error_type": r.get("error_type"), "cost_usd": r.get("cost_usd"),
+                     "claims_made": [c["id"] for c in cases if c["agent"] == name and c["made_on"] == date],
+                     "claims_tested": [c["id"] for c in cases if c["agent"] == name and c["tested_on"] == date]}
+    return out
+
+
+HOURS = [f"{h:02d}:00" for h in range(24)]
+
+
+def hour_by_hour(g):
+    """One maker's day in 24 rows. Dollars are before fees. 'edge_bps' is how far from the fair price
+    its trades were, on average: the nearest we can get to its quotes, because we only see trades."""
+    by = g.groupby("hour", observed=True)
+    sums = by[["spread", "picked_off", "notional"]].sum()
+    counts = by.size()
+    rows = []
+    for h in HOURS:
+        n = int(counts.get(h, 0))
+        if n == 0:
+            rows.append({"hour": h, "fills": 0, "volume": 0, "spread": 0.0, "picked_off": 0.0, "edge_bps": None})
+            continue
+        s = sums.loc[h]
+        rows.append({"hour": h, "fills": n, "volume": round(float(s.notional)), "spread": round(float(s.spread), 2),
+                     "picked_off": round(float(s.picked_off), 2), "edge_bps": round(float(s.spread / s.notional * 1e4), 3)})
+    return rows
+
+
+def day_story(date):
+    """The dashboard's day view: each market maker, hour by hour, on the newest day only."""
+    path = fills_path(date)
+    if not path.exists():
+        return None
+    f = pd.read_pickle(path)
+    note = json.loads(path.with_name(f"{date}.json").read_text())
+    makers_today = {"All market makers": hour_by_hour(f)}
+    makers_today |= {str(n): hour_by_hour(g) for n, g in f.groupby("maker", observed=True)}
+    return {"date": date, "lost_to_gaps": note["lost_to_gaps"], "makers": makers_today}
 
 
 def landscape(fills, seconds):
@@ -192,7 +255,8 @@ def results(date, cfg, example=False):
            "cases": cases[::-1],
            "score": {"tested": len(tested), "proven": sum(c["status"] == "proven" for c in tested),
                      "expected_by_luck": round(len(tested) * cfg["proof"]["alpha"], 2)},
-           "brains": {n: Brain(n).how_sure_vs_how_right() for n in TEAM}}
+           "brains": {n: Brain(n).how_sure_vs_how_right() for n in TEAM},
+           "day": day_story(date), "overnight": overnight(date, cases)}
     return out
 
 

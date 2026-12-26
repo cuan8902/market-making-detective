@@ -35,6 +35,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] Word diaries and private approval built, tested with a stand-in for the AI and for GitHub
 - [x] Private repo `market-making-diary` created (with a README)
 - [x] Server rented and recording (25 Dec, 20:26 UTC). Keys in `/etc/detective.env`, all three tested OK. Web page turned on
+- [x] 2D dashboard `docs/dashboard.html` (26 Dec): each market maker's day hour by hour, and what each agent did overnight. Empty "no real data yet" until a real night is approved, and it refuses example files
 - [ ] Nightly timer back on (paused on 25 Dec so the first AI night isn't a 4-hour day)
 - [ ] Agents run with the real AI. **They never have been**, only with a stand-in
 - [ ] AI agents sit the practice exam, then the final
@@ -67,9 +68,16 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 
 ## Next step
 1. On 26 Dec, Cúán turns the nightly run back on: `systemctl enable --now detective-nightly.timer`. Its first run (00:20 UTC on 27 Dec) uses the first full server day.
-2. Morning of 27 Dec: read the first real diaries and the approval request in `market-making-diary`. Check the run log with `journalctl -u detective-nightly --since yesterday`.
+2. Morning of 27 Dec: read the first real diaries and the approval request in `market-making-diary`. Check the run log with `journalctl -u detective-nightly --since yesterday`. The server must `git pull` the dashboard change first, or `results.json` won't have the dashboard's parts.
 3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
 4. Stop recording on the Mac once the server has a full day.
+
+## The dashboard (added 26 Dec)
+- Reads the same `docs/data/results.json` as the main page, so it only changes when Cúán presses Merge.
+- `results.json` now also holds `day` (newest day, 24 hourly rows per maker: trades, $ traded, $ spread, $ picked off, distance from fair in bps) and `overnight` (per agent: ran / broke / switched off / did not run, steps, tools used, claims made and tested, AI cost).
+- The full nightly report, with error messages, is kept on the server in `state/nights/<date>.json`. Error messages never go public, because they can show server file paths.
+- Weakness: we can't see anyone's quotes, only their trades. "Distance from fair" is the nearest stand-in, and the page says so.
+- Weakness: an hour with no trades looks flat on the profit chart, whether nobody traded or the recorder was down. The gap share is shown, but not which hours.
 
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.

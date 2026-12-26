@@ -1,6 +1,7 @@
 """Run with: pytest"""
 import asyncio
 import json
+import re
 import subprocess
 from types import SimpleNamespace
 
@@ -283,6 +284,33 @@ def test_two_weeks_of_nights(home):
     page = nightly.results(dates[13], cfg)
     assert page["score"] == {"tested": 1, "proven": 1, "expected_by_luck": 0.01} and not page["example"]
     json.dumps(page, allow_nan=False)
+
+    # The dashboard: the newest day hour by hour, and what each agent did that night.
+    day = page["day"]
+    assert day["date"] == dates[13] and "All market makers" in day["makers"]
+    f = pd.read_pickle(nightly.fills_path(dates[13]))
+    for name, rows in day["makers"].items():
+        assert [r["hour"] for r in rows] == nightly.HOURS
+        mine = f if name == "All market makers" else f[f.maker == name]
+        assert sum(r["fills"] for r in rows) == len(mine)
+        assert sum(r["spread"] + r["picked_off"] for r in rows) == pytest.approx(mine.spread.sum() + mine.picked_off.sum(), abs=0.5)
+    night = page["overnight"]
+    assert set(night) == set(team.TEAM) and night["picked_off"]["status"] == night["coach"]["status"] == "ran"
+    assert night["picked_off"]["claims_tested"] == ["picked_off-001"] and night["coach"]["claims_made"] == ["coach-001"]
+    assert night["coach"]["tools"][-1] == "finish" and night["coach"]["finished"]
+
+
+def test_the_dashboard_never_shows_errors_or_made_up_data(home):
+    save_as_recording(make_day(1, date="2030-01-01"), config.RAW)
+    nightly.process_day("2030-01-01", CFG)
+    nightly.run_agents("2030-01-01", CFG, ScriptedAI([]))          # the pretend AI fails at once
+    night = nightly.results("2030-01-01", CFG)["overnight"]
+    assert night["spread"]["status"] == "broke" and night["coach"]["status"] == "switched off"
+    assert "Traceback" not in json.dumps(night) and "Traceback" in nightly.night_path("2030-01-01").read_text()
+    page = (config.DOCS / "dashboard.html").read_text()
+    assert "No real data yet" in page and "r.example" in page               # an example file is refused, not drawn
+    for html in config.DOCS.glob("*.html"):                                 # no server address on the public page
+        assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", html.read_text()), html.name
 
 
 def test_a_broken_agent_still_gets_a_diary(home):
