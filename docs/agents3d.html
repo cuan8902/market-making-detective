@@ -4,34 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Market making detective: the team in 3D</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Text:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0b1433;--field:#131f4a;--line:#2a3870;--ink:#f3f5ff;--soft:#b4bee6;--gain:#4fc1c6;--loss:#f0583f;--mark:#f7e463}
+:root{color-scheme:dark;--bg:#03050d;--panel:rgba(8,14,32,.82);--edge:#1c2c5a;--ink:#e6ecff;--soft:#8c9bc9;--dim:#4a5784;
+  --cyan:#36f1ff;--mag:#ff4fd8;--amber:#ffc34d;--green:#5dffa8;--red:#ff5a5a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto auto minmax(340px,1fr) auto;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
-h1{font-size:clamp(26px,3.4vw,38px)}h2{font-size:24px}h3{font-size:18px}
-p{margin:0;max-width:75ch}.soft{color:var(--soft)}.small{font-size:14px}a{color:var(--gain)}
-:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto minmax(420px,1fr) auto;background:var(--bg);color:var(--ink);
+  font:14px/1.5 "JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:clip}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:.06em;text-transform:uppercase;line-height:1.2}
+h1{font-size:13px}h2{font-size:15px}h3{font-size:13px}
+p{margin:0}.soft{color:var(--soft)}.small{font-size:12px}a{color:var(--cyan)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.glow{text-shadow:0 0 6px currentColor}
 
-#status{padding:12px clamp(16px,4vw,40px);font-weight:600;text-align:center;background:var(--field);border-bottom:1px solid var(--line)}
-#status.none{background:var(--mark);color:#1d1a00}
-header{padding:20px clamp(16px,4vw,40px) 12px;display:grid;gap:8px}
+/* top bar: brand, pages, status, clock */
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px clamp(12px,2.5vw,24px);border-bottom:1px solid var(--edge);
+  background:linear-gradient(#0a1330,#050914)}
+#bar h1{color:var(--cyan)}#bar h1 span{color:var(--dim)}
+nav{display:flex;gap:2px}
+nav a{padding:3px 10px;color:var(--soft);text-decoration:none;text-transform:uppercase;letter-spacing:.08em;font-size:12px;border:1px solid transparent}
+nav a:hover{color:var(--ink);border-color:var(--edge)}
+nav a[aria-current]{color:var(--bg);background:var(--cyan);box-shadow:0 0 12px var(--cyan)}
+#right{margin-left:auto;display:flex;align-items:center;gap:14px}
+#status{padding:2px 10px;border:1px solid currentColor;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--green)}
+#status.none{color:var(--amber)}
+#status.sample,#sample{color:#fff;background:var(--red);border-color:var(--red)}
+#status::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;background:currentColor;box-shadow:0 0 8px currentColor;vertical-align:1px}
+#clock{color:var(--cyan);font-variant-numeric:tabular-nums;letter-spacing:.05em}
 
-#stage{position:relative;overflow:hidden}
+/* the middle: the scene and a readout column */
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);min-height:0}
+@media (max-width:820px){main{grid-template-columns:1fr;grid-template-rows:minmax(60vh,1fr) auto}}
+#stage{position:relative;overflow:hidden;margin:12px;border:1px solid var(--edge)}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
 #stage canvas:active{cursor:grabbing}
-.label{position:absolute;left:0;top:0;pointer-events:none;text-align:center;line-height:1.3;white-space:nowrap;text-shadow:0 0 6px var(--bg),0 0 6px var(--bg)}
-.label b{display:block}.label span{font-size:14px;color:var(--soft)}
-#empty{justify-self:center;width:min(600px,calc(100% - 32px));margin:16px 0 24px;border:2px dashed var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:8px}
+/* corner brackets and faint scan lines: drawn once in CSS, they never move */
+#stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:repeating-linear-gradient(transparent 0 2px,rgba(54,241,255,.025) 2px 3px)}
+.corner{position:absolute;width:18px;height:18px;border:2px solid var(--cyan);z-index:3;pointer-events:none;opacity:.8}
+.corner.tl{left:6px;top:6px;border-right:0;border-bottom:0}.corner.tr{right:6px;top:6px;border-left:0;border-bottom:0}
+.corner.bl{left:6px;bottom:6px;border-right:0;border-top:0}.corner.br{right:6px;bottom:6px;border-left:0;border-top:0}
+#hint{position:absolute;left:16px;top:12px;z-index:3;color:var(--dim);font-size:11px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+.label{position:absolute;left:0;top:0;z-index:3;pointer-events:none;white-space:nowrap;display:flex;align-items:stretch;
+  border:1px solid var(--c);background:rgba(3,5,13,.78);font-size:12px;box-shadow:0 0 10px color-mix(in srgb,var(--c) 45%,transparent)}
+.label i{font-style:normal;font-weight:800;padding:1px 6px;background:var(--c);color:var(--bg)}
+.label b{padding:1px 8px;color:var(--c);letter-spacing:.05em}
+.label span{padding:1px 8px 1px 0;color:var(--soft)}
+.label.off{--c:var(--dim)!important;box-shadow:none}
+#sample{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:4;padding:4px 14px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;pointer-events:none;box-shadow:0 0 18px var(--red);white-space:nowrap}
 #no3d{position:absolute;inset:0;display:grid;place-content:center;padding:24px;text-align:center}
 
-#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px;padding:16px clamp(16px,4vw,40px) 24px}
-.card{background:var(--field);border-radius:14px;padding:14px 16px;display:grid;gap:6px;align-content:start}
-.card h3::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:var(--c)}
-.tag{justify-self:start;padding:1px 10px;border-radius:99px;border:1px solid var(--line);font-weight:600;font-size:14px}
-.tag.ran{background:var(--gain);color:#04201f;border-color:transparent}.tag.broke{background:var(--loss);color:#200600;border-color:transparent}
+aside{display:grid;gap:10px;align-content:start;padding:12px 12px 12px 0;overflow:auto}
+@media (max-width:820px){aside{padding:0 12px 12px}}
+.panel{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--c,var(--edge));padding:10px 12px;display:grid;gap:4px}
+.panel h3{color:var(--c,var(--ink))}
+#empty{--c:var(--amber)}#empty h2{color:var(--amber)}
+.tag{justify-self:start;padding:0 8px;border:1px solid var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
+.tag.ran{color:var(--green);border-color:var(--green)}.tag.broke{color:var(--red);border-color:var(--red)}
+
+/* bottom: the case log, read from the approved file only */
+#log{border-top:1px solid var(--edge);background:#050914;padding:8px clamp(12px,2.5vw,24px) 10px;display:grid;gap:4px}
+#log h2{font-size:11px;color:var(--dim);letter-spacing:.12em}
+#lines{display:grid;gap:1px;max-height:7.6em;overflow:auto;font-size:12px}
+#lines p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lines .proven{color:var(--green)}#lines .failed{color:var(--red)}#lines .waiting{color:var(--soft)}
 </style>
 <!-- three.js, one fixed version. The hashes make the browser refuse a file that has been changed. -->
 <script type="importmap">
@@ -44,35 +81,71 @@ header{padding:20px clamp(16px,4vw,40px) 12px;display:grid;gap:8px}
 </script>
 </head>
 <body>
-<div id="status" class="none" role="status">Loading…</div>
-<header>
-  <h1>The team in 3D</h1>
-  <p class="soft">Three agents make claims. The sceptic, which is plain code and not AI, tests each one. Drag to turn, scroll to zoom. <a href="dashboard.html">Back to the dashboard</a>.</p>
-  <p class="soft small" id="legend" hidden></p>
+<header id="bar">
+  <h1>MMD <span>//</span> Team ops</h1>
+  <nav aria-label="Pages"><a href="./">Results</a><a href="dashboard.html">Dashboard</a><a href="agents3d.html" aria-current="page">Team 3D</a></nav>
+  <div id="right">
+    <span id="status" class="none" role="status">Loading…</span>
+    <span id="clock" title="Your clock, in UTC. It is not a data feed."></span>
+  </div>
 </header>
-<div id="stage">
-  <p id="no3d" class="soft" hidden>The 3D view could not load.</p>
-</div>
-<div id="empty" hidden>
-  <h2>No real data yet</h2>
-  <p class="soft" id="why"></p>
-  <p class="soft small">The nodes only show who is on the team. They stay dim because there is nothing to report.</p>
-</div>
-<div id="cards" hidden></div>
+<main>
+  <div id="stage">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <p id="hint">Drag to turn · scroll to zoom</p>
+    <p id="sample" hidden>Sample data · not real</p>
+    <p id="no3d" class="soft" hidden>The 3D view could not load.</p>
+  </div>
+  <aside>
+    <div class="panel">
+      <h2 class="glow" style="color:var(--cyan)">The team in 3D</h2>
+      <p class="soft small">Three agents make claims. The sceptic in the middle, which is plain code and not AI, tests each one.</p>
+      <p class="soft small" id="legend" hidden></p>
+    </div>
+    <div id="empty" class="panel" hidden>
+      <h2>No real data yet</h2>
+      <p class="soft small" id="why"></p>
+      <p class="soft small">The nodes only show who is on the team. They stay dim and still because there is nothing to report.</p>
+    </div>
+    <div id="cards" hidden style="display:grid;gap:10px"></div>
+  </aside>
+</main>
+<section id="log" aria-label="Claims in the approved results">
+  <h2 id="logtitle">Claim log</h2>
+  <div id="lines"></div>
+</section>
 
 <script type="module">
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const count=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
 
+// The clock is the visitor's own clock in UTC, so the page feels like a console. It is not data.
+const tick=()=>{$('clock').textContent=new Date().toISOString().slice(11,19)+' UTC'};
+tick();setInterval(tick,1000);
+
 const TEAM={
-  spread:    {name:'Spread',    color:'#4fc1c6',at:[-4.2,-1.3,1.6]},
-  picked_off:{name:'Picked-off',color:'#ff8a5c',at:[4.2,-1.3,1.6]},
-  coach:     {name:'Coach',     color:'#f7e463',at:[0,2.9,-1.8]}};
-const SCEPTIC={name:'Sceptic',color:'#f3f5ff',at:[0,0,0]};
+  spread:    {name:'Spread',    code:'SPR',color:'#36f1ff',at:[-4.4,-1.2,1.6]},
+  picked_off:{name:'Picked-off',code:'PKO',color:'#ff4fd8',at:[4.4,-1.2,1.6]},
+  coach:     {name:'Coach',     code:'CCH',color:'#ffc34d',at:[0,3.1,-1.8]}};
+const SCEPTIC={name:'Sceptic',code:'SCP',color:'#e6ecff',at:[0,0,0]};
+
+// ---- design preview only: agents3d.html?sample=1 shows made-up numbers, under a red "not real" banner ----
+// They live only in this page. They are never written to results.json, the diaries or anywhere else.
+const SAMPLE=new URLSearchParams(location.search).has('sample');
+const MADE_UP={example:false,sample:true,up_to:'2000-01-01',score:{tested:3,proven:1,expected_by_luck:.15},
+  cases:[
+    {agent:'spread',id:'sample-spread-1',made_on:'2000-01-01',tested_on:null,claim:'Made up for the design preview',status:'waiting'},
+    {agent:'picked_off',id:'sample-picked_off-1',made_on:'1999-12-25',tested_on:'2000-01-01',claim:'Made up for the design preview',status:'proven'},
+    {agent:'picked_off',id:'sample-picked_off-2',made_on:'1999-12-25',tested_on:'2000-01-01',claim:'Made up for the design preview',status:'failed'},
+    {agent:'spread',id:'sample-spread-0',made_on:'1999-12-20',tested_on:'1999-12-27',claim:'Made up for the design preview',status:'failed'}],
+  overnight:{
+    spread:{status:'ran',steps:5,cost_usd:.012,claims_made:['sample-spread-1'],claims_tested:[]},
+    picked_off:{status:'ran',steps:7,cost_usd:.018,claims_made:[],claims_tested:['sample-picked_off-1','sample-picked_off-2']},
+    coach:{status:'switched off',steps:0,cost_usd:null,claims_made:[],claims_tested:[]}}};
 
 // ---- the data: the same approved file the dashboard reads ----
-const r=await fetch('data/results.json',{cache:'no-cache'}).then(x=>x.ok?x.json():null).catch(()=>null);
+const r=SAMPLE?MADE_UP:await fetch('data/results.json',{cache:'no-cache'}).then(x=>x.ok?x.json():null).catch(()=>null);
 const why=!r?'No night has been approved for this page yet. It fills in once one is.'
   :r.example?'The only results file here is a computer-made example, so it is not shown.'
   :!r.overnight?'The approved results don\u2019t include what each agent did overnight.':null;
@@ -84,73 +157,110 @@ const tested=name=>night[name]?.claims_tested?.length||0;
 if(why){
   $('status').textContent='No real data yet';
   $('why').textContent=why;$('empty').hidden=false;
+  $('lines').append(el('p','> No approved night, so there is nothing to show.','soft'));
 }else{
-  $('status').className='';$('status').textContent=`Real results, approved by Cúán. The night after ${r.up_to} (UTC), not live.`;
-  $('legend').textContent='Pulsing: the agent ran that night. Dim: it did not run, was switched off, or broke. Bright line: the sceptic tested one of its claims that night.';
+  $('status').className='';$('status').textContent=`Approved · night after ${r.up_to} UTC · not live`;
+  if(SAMPLE){$('status').className='sample';$('status').textContent='Sample data · not real';$('sample').hidden=false;document.title='SAMPLE, NOT REAL · '+document.title;$('legend').textContent=$('legend').textContent.replace('a replay of the approved night','made-up sample data for the design')}
+  $('legend').textContent='Pulsing node: the agent ran that night. Dim: it did not run, was switched off, or broke. Bright arc with moving dots: the sceptic tested that many of its claims that night. It is a replay of the approved night, not live.';
   $('legend').hidden=false;
   for(const [name,t] of Object.entries(TEAM)){
-    const a=night[name],c=el('div',null,'card');c.style.setProperty('--c',t.color);
-    c.append(el('h3',t.name));
-    if(!a){c.append(el('p','Not in the results file.','soft'));$('cards').append(c);continue}
-    c.append(el('span',a.status[0].toUpperCase()+a.status.slice(1),'tag '+a.status.split(' ')[0]));
-    if(a.status==='ran')c.append(el('p',count(a.steps,'step')+(a.cost_usd!=null?`, AI cost $${a.cost_usd.toFixed(3)}`:'')));
+    const a=night[name],c=el('div',null,'panel');c.style.setProperty('--c',t.color);
+    c.append(el('h3',`${t.code} · ${t.name}`));
+    if(!a){c.append(el('p','Not in the results file.','soft small'));$('cards').append(c);continue}
+    c.append(el('span',a.status,'tag '+a.status.split(' ')[0]));
+    if(a.status==='ran')c.append(el('p',count(a.steps,'step')+(a.cost_usd!=null?`, AI cost $${a.cost_usd.toFixed(3)}`:''),'small'));
     const mine=r.cases.filter(x=>x.agent===name),n=s=>mine.filter(x=>x.status===s).length;
     c.append(el('p',`That night: ${count(a.claims_made.length,'new claim')}, ${a.claims_tested.length} tested`,'small'),
              el('p',`So far: ${n('proven')} proven, ${n('failed')} failed, ${n('waiting')} waiting`,'soft small'));
     $('cards').append(c);
   }
-  const c=el('div',null,'card');c.style.setProperty('--c',SCEPTIC.color);
-  c.append(el('h3',SCEPTIC.name),el('span','Code, not AI','tag'),
-    el('p',r.score.tested?`${r.score.proven} of ${count(r.score.tested,'tested claim')} proven`:'No claims tested yet'));
+  const c=el('div',null,'panel');c.style.setProperty('--c',SCEPTIC.color);
+  c.append(el('h3',`${SCEPTIC.code} · ${SCEPTIC.name}`),el('span','Code, not AI','tag'),
+    el('p',r.score.tested?`${r.score.proven} of ${count(r.score.tested,'tested claim')} proven`:'No claims tested yet','small'));
   if(r.score.tested)c.append(el('p',`Luck alone would give about ${r.score.expected_by_luck}`,'soft small'));
   $('cards').append(c);$('cards').hidden=false;
+  // The log: every claim in the approved file, newest first. Nothing is made up to fill it.
+  $('logtitle').textContent=(SAMPLE?'SAMPLE, NOT REAL · ':'')+`Claim log · ${count(r.cases.length,'claim')} · ${r.score.proven} proven${SAMPLE?'':' · approved, not live'}`;
+  if(!r.cases.length)$('lines').append(el('p','> No claims in the approved file yet.','soft'));
+  for(const x of r.cases){
+    const who=TEAM[x.agent]?.code||x.agent;
+    const said=typeof x.claim==='string'?x.claim:x.claim?JSON.stringify(x.claim):'';
+    $('lines').append(el('p',`> ${x.made_on}  ${who}  ${x.id}  ${String(x.status).toUpperCase()}${x.tested_on?' on '+x.tested_on:''}  ${said}`,x.status));
+  }
 }
 
-// ---- the 3D scene. If it can't load, the cards above still work ----
+// ---- the 3D scene. If it can't load, the panels still work ----
 try{
   const [THREE,{OrbitControls}]=await Promise.all([import('three'),import('orbit')]);
   const stage=$('stage'),still=matchMedia('(prefers-reduced-motion:reduce)');
   const renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.setClearColor('#0b1433');
+  renderer.setClearColor('#03050d');
   renderer.domElement.setAttribute('role','img');
-  renderer.domElement.setAttribute('aria-label','3D scene: Spread, Picked-off and Coach, each joined by a line to the sceptic in the middle');
+  renderer.domElement.setAttribute('aria-label','3D scene: Spread, Picked-off and Coach, each joined by a curved line to the sceptic in the middle');
   stage.prepend(renderer.domElement);
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,.1,200);
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,.1,400);
+  scene.fog=new THREE.FogExp2('#03050d',.012);
   const controls=new OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true;controls.enablePan=false;controls.minDistance=5;controls.maxDistance=40;
+
+  // Background only: a fixed starfield and range rings round the sceptic. They never move by themselves.
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const stars=new Float32Array(1500*3);
+  for(let i=0;i<stars.length;i+=3){const u=rnd()*2-1,t=rnd()*Math.PI*2,d=60+rnd()*80,s=Math.sqrt(1-u*u);
+    stars.set([d*s*Math.cos(t),d*u,d*s*Math.sin(t)],i)}
+  const sky=new THREE.BufferGeometry();sky.setAttribute('position',new THREE.BufferAttribute(stars,3));
+  scene.add(new THREE.Points(sky,new THREE.PointsMaterial({color:'#9fb4ff',size:.35,sizeAttenuation:true,fog:false,transparent:true,opacity:.8})));
+  for(const [rad,op] of [[2,.35],[4,.22],[6.5,.14]]){
+    const ring=new THREE.Mesh(new THREE.RingGeometry(rad-.012,rad+.012,128),new THREE.MeshBasicMaterial({color:'#36f1ff',transparent:true,opacity:op,side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2;ring.position.y=-1.9;scene.add(ring);
+  }
+  const grid=new THREE.PolarGridHelper(7,12,1,64,'#1c2c5a','#1c2c5a');grid.position.y=-1.9;scene.add(grid);
 
   // A soft round glow, drawn once and tinted for each node.
   const spot=document.createElement('canvas');spot.width=spot.height=128;
   const g=spot.getContext('2d'),fade=g.createRadialGradient(64,64,0,64,64,64);
-  fade.addColorStop(0,'rgba(255,255,255,1)');fade.addColorStop(.3,'rgba(255,255,255,.4)');fade.addColorStop(1,'rgba(255,255,255,0)');
+  fade.addColorStop(0,'rgba(255,255,255,1)');fade.addColorStop(.25,'rgba(255,255,255,.45)');fade.addColorStop(1,'rgba(255,255,255,0)');
   g.fillStyle=fade;g.fillRect(0,0,128,128);
-  const lamp=new THREE.DirectionalLight('#ffffff',why?.7:1.6);lamp.position.set(-3,6,5);
-  scene.add(lamp,new THREE.AmbientLight('#8fa0e0',.35));
-  const glowMap=new THREE.CanvasTexture(spot),ball=new THREE.SphereGeometry(1,48,32);
+  const glowMap=new THREE.CanvasTexture(spot),ball=new THREE.IcosahedronGeometry(1,3),shell=new THREE.IcosahedronGeometry(1.35,1);
+  scene.add(new THREE.AmbientLight('#8fa0e0',why?.25:.4));
+  const lamp=new THREE.DirectionalLight('#ffffff',why?.5:1.2);lamp.position.set(-3,6,5);scene.add(lamp);
 
   function addNode(t,size,lit,pulse,note){
-    const core=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color:t.color,roughness:.45,emissive:t.color,emissiveIntensity:lit?.45:.03}));
+    const core=new THREE.Mesh(ball,new THREE.MeshStandardMaterial({color:t.color,roughness:.35,emissive:t.color,emissiveIntensity:lit?.7:.04}));
+    const cage=new THREE.Mesh(shell,new THREE.MeshBasicMaterial({color:t.color,wireframe:true,transparent:true,opacity:lit?.35:.08}));
     const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color:t.color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-    core.position.set(...t.at);glow.position.copy(core.position);scene.add(core,glow);
-    const label=el('div',null,'label');label.append(el('b',t.name),el('span',note));stage.append(label);
-    return {core,glow,label,size,lit,pulse};
+    for(const o of [core,cage,glow])o.position.set(...t.at);scene.add(core,cage,glow);
+    const label=el('div',null,'label'+(lit?'':' off'));label.style.setProperty('--c',t.color);
+    label.append(el('i',t.code),el('b',t.name.toUpperCase()),el('span',note));stage.append(label);
+    return {core,cage,glow,label,size,lit,pulse};
   }
-  const nodes=Object.entries(TEAM).map(([name,t])=>addNode(t,.6,active(name),active(name),why?'no data':night[name]?.status||'no data'));
-  nodes.push(addNode(SCEPTIC,.45,!why,false,'code, not AI'));
+  const nodes=Object.entries(TEAM).map(([name,t])=>addNode(t,.55,active(name),active(name),why?'no data':night[name]?.status||'no data'));
+  nodes.push(addNode(SCEPTIC,.42,!why,false,'code, not AI'));
 
+  // Curved links from each agent to the sceptic. Bright, with one moving dot per claim tested that night.
+  const dots=[];
   for(const [name,t] of Object.entries(TEAM)){
-    const from=new THREE.Vector3(...t.at),to=new THREE.Vector3(...SCEPTIC.at),on=tested(name)>0;
-    const tube=new THREE.TubeGeometry(new THREE.LineCurve3(from,to),1,on?.05:.025,8);
-    scene.add(new THREE.Mesh(tube,new THREE.MeshBasicMaterial({color:on?t.color:'#6f80c4',transparent:true,opacity:on?1:.6})));
+    const from=new THREE.Vector3(...t.at),to=new THREE.Vector3(...SCEPTIC.at),n=tested(name),on=n>0;
+    const bend=from.clone().add(to).multiplyScalar(.5).add(new THREE.Vector3(0,1.6,0)).add(from.clone().setY(0).multiplyScalar(.15));
+    const arc=new THREE.QuadraticBezierCurve3(from,bend,to);
+    const col=on?t.color:'#33416e';
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(arc,64,on?.035:.018,8),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:on?1:.7})));
+    if(on){
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(arc,64,.14,8),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.18,depthWrite:false,blending:THREE.AdditiveBlending})));
+      for(let i=0;i<n;i++){
+        const d=new THREE.Sprite(new THREE.SpriteMaterial({map:glowMap,color:t.color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+        d.scale.setScalar(.6);scene.add(d);dots.push({d,arc,off:i/n});
+      }
+    }
   }
 
   function fit(){
     const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-    return Math.max(11,16.5/camera.aspect);          // far enough back to fit everyone, also on a phone
+    return Math.max(12,17/camera.aspect);          // far enough back to fit everyone, also on a phone
   }
-  camera.position.set(.12,.16,1).setLength(fit()||14);
+  camera.position.set(.12,.22,1).setLength(fit()||14);
   controls.target.set(0,.6,0);
   new ResizeObserver(fit).observe(stage);
 
@@ -158,17 +268,21 @@ try{
   renderer.setAnimationLoop(ms=>{
     const beat=still.matches?.5:.5+.5*Math.sin(ms/1000*Math.PI*2/1.8);
     controls.update();
+    for(const x of dots)x.arc.getPoint(still.matches?.5:(ms/2600+x.off)%1,x.d.position);
     middle.set(...SCEPTIC.at).project(camera);
     for(const n of nodes){
-      n.core.scale.setScalar(n.size*(n.pulse?1+.14*beat:1));
-      n.glow.scale.setScalar(n.size*(n.pulse?5+3*beat:n.lit?5:3.4));
-      n.glow.material.opacity=n.pulse?.45+.5*beat:n.lit?.5:.16;
-      // The label sits just outside the ball on the screen, on the side away from the sceptic.
+      n.core.scale.setScalar(n.size*(n.pulse?1+.12*beat:1));
+      n.cage.scale.setScalar(n.size);
+      if(n.pulse&&!still.matches)n.cage.rotation.y=ms/4000;   // only an agent that ran turns
+      n.glow.scale.setScalar(n.size*(n.pulse?5+3*beat:n.lit?5:3));
+      n.glow.material.opacity=n.pulse?.45+.5*beat:n.lit?.5:.12;
+      // The tag sits just outside the ball on the screen, on the side away from the sceptic.
       p.copy(n.core.position);
-      const h=stage.clientHeight,gap=n.size*1.3*h/2/Math.tan(camera.fov*Math.PI/360)/camera.position.distanceTo(p)+4;
+      const h=stage.clientHeight,gap=n.size*1.6*h/2/Math.tan(camera.fov*Math.PI/360)/camera.position.distanceTo(p)+4;
       p.project(camera);const above=p.y>middle.y+.01;
       n.label.hidden=p.z>1;
-      n.label.style.transform=`translate(-50%,${above?-100:0}%) translate(${(p.x+1)/2*stage.clientWidth}px,${(1-p.y)/2*h+(above?-gap:gap)}px)`;
+      const w=stage.clientWidth,lw=n.label.offsetWidth,x=Math.min(Math.max((p.x+1)/2*w-lw/2,4),w-lw-4);  // kept inside the frame
+      n.label.style.transform=`translate(0,${above?-100:0}%) translate(${x}px,${(1-p.y)/2*h+(above?-gap:gap)}px)`;
     }
     renderer.render(scene,camera);
   });
