@@ -309,6 +309,10 @@ def test_the_dashboard_never_shows_errors_or_made_up_data(home):
     assert "Traceback" not in json.dumps(night) and "Traceback" in nightly.night_path("2030-01-01").read_text()
     page = (config.DOCS / "dashboard.html").read_text()
     assert "No real data yet" in page and "r.example" in page               # an example file is refused, not drawn
+    page = (config.DOCS / "agents3d.html").read_text()
+    assert "No real data yet" in page and "r.example" in page
+    assert re.findall(r"fetch\((.*?),", page) == ["'data/results.json'"]     # it reads one file, and sends nothing
+    assert not re.search(r"POST|XMLHttpRequest|WebSocket|sendBeacon", page)
     for html in config.DOCS.glob("*.html"):                                 # no server address on the public page
         assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", html.read_text()), html.name
 
