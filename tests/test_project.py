@@ -313,6 +313,8 @@ def test_the_dashboard_never_shows_errors_or_made_up_data(home):
     assert "No real data yet" in page and "r.example" in page
     assert re.findall(r"fetch\((.*?),", page) == ["'data/results.json'"]     # it reads one file, and sends nothing
     assert not re.search(r"POST|XMLHttpRequest|WebSocket|sendBeacon", page)
+    # The made-up preview only appears when asked for in the address, and always under a "not real" banner.
+    assert "const r=SAMPLE?MADE_UP:await fetch(" in page and "Sample data · not real" in page and "not live" in page
     for html in config.DOCS.glob("*.html"):                                 # no server address on the public page
         assert not re.search(r"\b\d{1,3}(\.\d{1,3}){3}\b", html.read_text()), html.name
 

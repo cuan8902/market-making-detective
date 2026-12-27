@@ -83,6 +83,8 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - `docs/agents3d.html`, linked from the dashboard. Reads the same approved `docs/data/results.json`, and shows "No real data yet" until there is one. Refuses example files.
 - A node pulses if its agent **ran on the last approved night**. It is not live: nothing we publish says what an agent is doing right now.
 - three.js 0.170.0 comes from a CDN (jsdelivr), pinned by hash. If it can't load, the text cards still show.
+- Restyled as a dark sci-fi console (27 Dec, PR 5): starfield, neon curved links, code tags on each node (SPR, PKO, CCH, SCP), UTC clock, a claim log along the bottom. The clock is the visitor's own clock, not a feed. The log only lists claims from the approved file.
+- `agents3d.html?sample=1` shows made-up numbers for judging the design, under a red "Sample data · not real" banner. They live only inside the page, never in results.json or the diaries. Never screenshot sample mode for the CV without the banner in view.
 
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
