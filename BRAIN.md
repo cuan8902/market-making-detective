@@ -79,6 +79,11 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - Weakness: we can't see anyone's quotes, only their trades. "Distance from fair" is the nearest stand-in, and the page says so.
 - Weakness: an hour with no trades looks flat on the profit chart, whether nobody traded or the recorder was down. The gap share is shown, but not which hours.
 
+## The 3D team view (added 27 Dec)
+- `docs/agents3d.html`, linked from the dashboard. Reads the same approved `docs/data/results.json`, and shows "No real data yet" until there is one. Refuses example files.
+- A node pulses if its agent **ran on the last approved night**. It is not live: nothing we publish says what an agent is doing right now.
+- three.js 0.170.0 comes from a CDN (jsdelivr), pinned by hash. If it can't load, the text cards still show.
+
 ## Things we got wrong, so we don't repeat them
 - The first margin of error was too small when trades came in a few bursts. Fixed with Student's t and checked on weeks with nothing wrong.
 - The first fake market had a problem on its "quiet" days that we hadn't meant to plant.
