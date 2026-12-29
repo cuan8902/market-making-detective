@@ -63,7 +63,8 @@ def web_page(cfg):
             nightly.process_day(day.date, cfg)
         fills, _ = nightly.window(day.date, 7)
         worst = min(((excess(fills, m, {"hour": h}, "picked_off")["z"], m, h)
-                     for m in fills.maker.unique() for h in fills.hour.unique()), key=lambda x: x[0])
+                     for m in fills.maker.unique() for h in fills.hour.unique()
+                     if excess(fills, m, {"hour": h}, "picked_off")["z"] is not None), key=lambda x: x[0])
         brain = Brain("picked_off")
         brain.add_case(day.date, {"metric": "picked_off", "maker": worst[1], "condition": {"hour": worst[2]}, "direction": "worse",
                                   "confidence": 0.9, "claim": f"EXAMPLE: {worst[1]} gets picked off far more than usual between {worst[2]} and an hour later."})

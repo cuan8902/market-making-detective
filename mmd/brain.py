@@ -7,6 +7,7 @@ import json
 from . import config
 
 MAX_NOTES = 15
+MAX_NOTE_CHARS = 1000      # long enough for a real thought; 15 of them still fit easily in a night's prompt
 
 
 class Brain:
@@ -25,7 +26,9 @@ class Brain:
         return case
 
     def add_note(self, date, text):
-        self.data["notes"] = (self.data["notes"] + [{"date": date, "text": text[:200]}])[-MAX_NOTES:]
+        if len(text) > MAX_NOTE_CHARS:
+            text = text[:MAX_NOTE_CHARS - 1] + "…"           # the mark shows it was cut, so nobody reads half a note as whole
+        self.data["notes"] = (self.data["notes"] + [{"date": date, "text": text}])[-MAX_NOTES:]
 
     def cases(self, status=None):
         return [c for c in self.data["cases"] if status is None or c["status"] == status]

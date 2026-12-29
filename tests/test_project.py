@@ -103,6 +103,20 @@ def test_a_burst_of_trades_is_not_lots_of_evidence():
     assert se > 5 * money.std() / np.sqrt(1000) * 1e4
 
 
+def test_too_little_evidence_is_cant_tell_not_no_difference():
+    from mmd.evidence import fair_z
+    assert fair_z(1.0, np.array([1.0, 1.0])) is None                  # two pieces: we can't tell
+    assert fair_z(1.0, np.zeros(5)) is None
+    assert fair_z(1.0, np.ones(20)) > 0
+    assert diary.strength(None) == "not enough independent data to test" and diary.strength(0.0) == "no more than noise"
+    two_bursts = pd.DataFrame({"t": np.repeat([0, 900_000], 200), "maker": np.tile(["a", "b"], 200), "notional": 1.0,
+                               "picked_off": np.random.default_rng(1).normal(0, 1, 400), **{c: "x" for c in makers.CONDITIONS}})
+    r = excess(two_bursts, "a", {}, "picked_off")
+    assert r["z"] is None and r["fewest_fills"] == 200
+    case = {"maker": "a", "condition": {}, "metric": "picked_off", "direction": "worse"}
+    assert judge(two_bursts, case, .01, 100)[0] == "not enough data"
+
+
 def test_little_evidence_is_pulled_to_the_group():
     out = shrink([-1, 0, 1, 10], [.1, .1, .1, 20])
     assert abs(out[3]) < 5 and abs(out[0] + 1) < .1
@@ -120,6 +134,14 @@ def test_an_agent_cannot_see_another_agents_number(fills, home):
     box = ai.Investigator("spread", fills, "2000-01-07", Brain("spread"))
     assert "picked_off" not in box.fills and "inventory" not in box.fills and "total" not in box.fills
     assert "spread" not in ai.Investigator("picked_off", fills, "2000-01-07", Brain("picked_off")).fills
+
+
+def test_long_notes_are_kept_and_a_cut_is_marked(home):
+    b = Brain("spread")
+    b.add_note("2030-01-01", "x" * 600)
+    b.add_note("2030-01-02", "y" * 5000)
+    assert b.data["notes"][0]["text"] == "x" * 600
+    assert len(b.data["notes"][1]["text"]) == 1000 and b.data["notes"][1]["text"].endswith("…")
 
 
 def test_each_agent_has_its_own_brain(home):
@@ -227,6 +249,26 @@ def test_look_agrees_with_the_real_rule_and_checks_everyone(week):
     found = set(table.index[table.stopped_by.str.len() == 0])
     f = split.split(split.maker_fills(busy), busy.bbo)
     assert len(found) == 6 and found == set(makers.find_makers(f, CFG["makers"] | {"min_fills": needed}).index)
+
+
+def test_a_maker_once_chosen_never_freezes(home):
+    """Day 1 picks the 4 biggest. Day 2 only has room for 1 newcomer, but the other 3 must still
+    get day 2's fills, or the 7-day table would show their day-1 numbers as if they were current."""
+    for i, d in enumerate(["2030-01-01", "2030-01-02"]):
+        save_as_recording(make_day([7, i], date=d), config.RAW)
+    nightly.process_day("2030-01-01", CFG | {"makers": CFG["makers"] | {"max_makers": 4}})
+    first = set(pd.read_pickle(nightly.fills_path("2030-01-01")).maker)
+    note = nightly.process_day("2030-01-02", CFG | {"makers": CFG["makers"] | {"max_makers": 1}})
+    second = set(pd.read_pickle(nightly.fills_path("2030-01-02")).maker)
+    assert len(first) == 4 and first <= second
+    assert note["makers"] == len(second) and note["passed_today"] == 1 and note["kept_from_before"] == len(second) - 1
+    # The same choice is made when the exam prepares its days.
+    week = [load_day(d) for d in ["2030-01-01", "2030-01-02"]]
+    small = CFG | {"makers": CFG["makers"] | {"max_makers": 1}}
+    assert exam.prepare(week, small).maker.nunique() >= 1
+    known, _ = makers.choose(pd.DataFrame({"maker": ["new", "old"], "taker": "t", "s": [1, -1], "notional": 1.0, "sz": 1.0, "t": [0, 1]}),
+                             CFG["makers"], ["old", "gone"])
+    assert known == ["old"]                                  # kept because it traded; "gone" didn't trade
 
 
 def test_half_written_lines_are_skipped(tmp_path):

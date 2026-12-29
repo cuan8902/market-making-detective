@@ -61,8 +61,16 @@ def rule_words(rule):
 
 
 def strength(z):
+    if z is None:
+        return "not enough independent data to test"
     z = abs(z)
     return "very strong" if z >= 5 else "strong" if z >= 3.5 else "weak" if z >= 2 else "no more than noise"
+
+
+def evidence(z):
+    if z is None:
+        return "There is not enough independent data to test it (too few separate 5-minute pieces)."
+    return f"The evidence is {strength(z)} (z = {z})."
 
 
 def step(entry):
@@ -84,7 +92,7 @@ def step(entry):
     if tool == "compare":
         gap = answer["excess_bps"]
         return (f"Tested {asked['maker']} {situation(asked['condition'])}. Once normal behaviour is taken away, it is "
-                f"{abs(gap):.2f} bps {'worse' if gap < 0 else 'better'}. The evidence is {strength(answer['z'])} (z = {answer['z']}).")
+                f"{abs(gap):.2f} bps {'worse' if gap < 0 else 'better'}. " + evidence(answer['z']))
     if tool == "make_claim":
         return f"Claimed: {asked['claim']} {answer}"
     if tool == "try_rule":
