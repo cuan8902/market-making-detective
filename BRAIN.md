@@ -25,7 +25,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - **Coach** owns the rules for our own market maker. Locked until one lesson is proven.
 - **Plain code** owns the sums, the statistics, the spending limit and the approval request.
 
-## Where things stand (25 Dec 2026)
+## Where things stand (29 Dec 2026)
 - [x] All the code is written, and tested on computer-made data
 - [x] Example results page with the 3D graph
 - [x] Simple rules have sat the practice exam (score in docs/data/exam.json)
@@ -36,10 +36,10 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] Private repo `market-making-diary` created (with a README)
 - [x] Server rented and recording (25 Dec, 20:26 UTC). Keys in `/etc/detective.env`, all three tested OK. Web page turned on
 - [x] 2D dashboard `docs/dashboard.html` (26 Dec): each market maker's day hour by hour, and what each agent did overnight. Empty "no real data yet" until a real night is approved, and it refuses example files
-- [ ] Nightly timer back on (paused on 25 Dec so the first AI night isn't a 4-hour day)
-- [ ] Agents run with the real AI. **They never have been**, only with a stand-in
+- [x] Nightly timer back on (26 Dec). Runs at 00:20 UTC every night since 27 Dec
+- [x] Agents run with the real AI: 4 real nights so far (25 to 28 Dec data), all finished, no claims, under 1 cent a night
 - [ ] AI agents sit the practice exam, then the final
-- [ ] First real results approved
+- [x] First real results approved (diary PR 1 and PR 2 merged). Diary PR 3 (up to 28 Dec, no claims) waits for him
 - [ ] Cúán can explain mmd/split.py and mmd/evidence.py without notes
 
 On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
@@ -66,9 +66,18 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - The AI is limited three ways: $10 a month in config.toml, auto-reload off, and only $20 of credit loaded.
 - The GitHub token works only on the two repos, with Contents and Pull requests set to read and write. It expires on about 25 Mar 2027, so renew it before then.
 
+## Real nights so far (checked 29 Dec)
+- 4 nights, 3 agents, zero claims. Coach still off (needs one proven claim first). Recording clean: 0.2% lost on 28 Dec, none on 27 Dec.
+- **Big weakness, now biting:** makers are picked per day (top 10 by volume). A maker outside a day's top 10 gets no new fills, but stays in the table with its old numbers. On 28 Dec, 9 of 20 makers are frozen (D, G, H, I, J, M, O, P, Q, R). H has had 1,464 fills since 25 Dec, P 19,541 since 26 Dec.
+- So the Spread agent's best lead (H and P don't widen in fast markets, z went -1 to -2.25) is built on frozen data. The z rose because other makers changed, not because H or P did.
+- Also: re-testing the same lead every night on overlapping days is a form of peeking. The 3.5 bar helps, but count the tries.
+- Picked-off agent's lead: Maker T (new on 28 Dec, -7.9 bps on 1,792 fills), worst in fast markets (z -2.1). One day only.
+- `z = 0.0` still shows in diaries as "no more than noise". It really means "too few independent 5-minute pieces to judge". The agents now read it right, but the diary wording is wrong.
+- `brains` is null in results.json while the brain files have notes. Check whether that is meant.
+
 ## Next step
-1. On 26 Dec, Cúán turns the nightly run back on: `systemctl enable --now detective-nightly.timer`. Its first run (00:20 UTC on 27 Dec) uses the first full server day.
-2. Morning of 27 Dec: read the first real diaries and the approval request in `market-making-diary`. Check the run log with `journalctl -u detective-nightly --since yesterday`. The server must `git pull` the dashboard change first, or `results.json` won't have the dashboard's parts.
+1. Fix maker picking: choose makers once over the whole window (or keep everyone who passed on any day), so nobody freezes. Then `git pull` on the server.
+2. Change the diary line for z = 0.0 to "not enough independent data to test".
 3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
 4. Stop recording on the Mac once the server has a full day.
 
