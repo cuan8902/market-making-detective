@@ -16,6 +16,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 | AI must beat a simple-rules opponent | Otherwise the AI isn't adding anything |
 | Agents run alone, Cúán approves what goes public | His name is on it. Results wait in a private repo, because requests in a public repo can be read by anyone |
 | One Word diary per agent, private | So he can follow each day. Steps and numbers come from the code's log, and only "In its own words" is the AI |
+| Once a maker is chosen, keep it on every day it trades (29 Dec) | Picking a fresh top 10 each day froze 9 of 20 makers. Dropping a maker on days it fails the rule also throws away its worst days |
 | Paper trading only, for good | No code here can send an order |
 | Public on GitHub from day one | Dated predictions can't be faked afterwards |
 
@@ -25,7 +26,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - **Coach** owns the rules for our own market maker. Locked until one lesson is proven.
 - **Plain code** owns the sums, the statistics, the spending limit and the approval request.
 
-## Where things stand (29 Dec 2026)
+## Where things stand (29 Dec 2026, later)
 - [x] All the code is written, and tested on computer-made data
 - [x] Example results page with the 3D graph
 - [x] Simple rules have sat the practice exam (score in docs/data/exam.json)
@@ -40,6 +41,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] Agents run with the real AI: 4 real nights so far (25 to 28 Dec data), all finished, no claims, under 1 cent a night
 - [ ] AI agents sit the practice exam, then the final
 - [x] First real results approved (diary PR 1 and PR 2 merged). Diary PR 3 (up to 28 Dec, no claims) waits for him
+- [x] Frozen-maker fix written and tested (PR on branch `claude/project-thread-ltktyy`, waiting for him to merge)
 - [ ] Cúán can explain mmd/split.py and mmd/evidence.py without notes
 
 On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
@@ -72,14 +74,21 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - So the Spread agent's best lead (H and P don't widen in fast markets, z went -1 to -2.25) is built on frozen data. The z rose because other makers changed, not because H or P did.
 - Also: re-testing the same lead every night on overlapping days is a form of peeking. The 3.5 bar helps, but count the tries.
 - Picked-off agent's lead: Maker T (new on 28 Dec, -7.9 bps on 1,792 fills), worst in fast markets (z -2.1). One day only.
-- `z = 0.0` still shows in diaries as "no more than noise". It really means "too few independent 5-minute pieces to judge". The agents now read it right, but the diary wording is wrong.
+- Fixed 29 Dec: z used to come back as 0.0 when there were under 3 independent 5-minute pieces, and diaries called that "no more than noise". Now z is `null`, the diary says "not enough independent data to test", and the sceptic gives "not enough data".
 - `brains` is null in results.json while the brain files have notes. Check whether that is meant.
 
+## What changed on 29 Dec (frozen-maker PR)
+- `makers.choose()`: newcomers still need to pass the rule and be in that day's top 10. Anyone already in `state/makers.json` is kept on every day they trade, pass or fail. The day's note now says `passed_today` and `kept_from_before`.
+- The exam's `prepare()` does the same, so the exam matches the nightly run. The practice score in docs/data/exam.json was made with the old rule. Nobody has re-run it.
+- `fair_z()` returns None instead of 0 when it can't tell. Agent notes can be 1,000 characters (was 200), and a cut note ends in "…".
+- Weakness: the list only grows. A maker that stops quoting stays on it, which is fine for its own numbers but slowly widens "everyone else".
+- Weakness: re-doing 25 to 28 Dec with today's list uses makers first seen later (e.g. Maker T on 25 Dec). That chooses who to watch with hindsight. It doesn't change anyone's numbers, but say so if asked.
+- The H and P lead gets re-tested on corrected data. Count that as another try, not a fresh start.
+
 ## Next step
-1. Fix maker picking: choose makers once over the whole window (or keep everyone who passed on any day), so nobody freezes. Then `git pull` on the server.
-2. Change the diary line for z = 0.0 to "not enough independent data to test".
-3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
-4. Stop recording on the Mac once the server has a full day.
+1. Cúán merges the PR. Then on the server: `git pull`, then re-do the saved days so the frozen makers get their missing fills: for each day 2026-12-25 to 2026-12-28, delete `data/fills/<day>.pkl.gz` and its `.json`, and run `python -m mmd.nightly --date <day> --no-ai --no-publish`, oldest first.
+2. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
+3. Stop recording on the Mac once the server has a full day.
 
 ## The dashboard (added 26 Dec)
 - Reads the same `docs/data/results.json` as the main page, so it only changes when Cúán presses Merge.

@@ -22,11 +22,12 @@ from .team import check_no_overlap
 
 def prepare(days, cfg):
     """The same steps the real nightly run takes."""
-    parts = []
+    parts, known = [], []
     for day in days:
         fills = split.split(split.maker_fills(day), day.bbo, cfg["split"]["picked_off_seconds"])
-        chosen = makers.find_makers(fills, cfg["makers"])
-        parts.append(makers.describe(fills[fills.maker.isin(chosen.index)], day.bbo, day.binance))
+        chosen, _ = makers.choose(fills, cfg["makers"], known)
+        known += [a for a in chosen if a not in known]
+        parts.append(makers.describe(fills[fills.maker.isin(chosen)], day.bbo, day.binance))
     return makers.tidy(pd.concat(parts, ignore_index=True))
 
 
@@ -44,7 +45,7 @@ def simple_rules(fills):
                     if r["fewest_fills"] < 30:
                         continue
                     tried += 1
-                    if r["z"] < 0 and (best is None or r["z"] < best[0]):
+                    if r["z"] is not None and r["z"] < 0 and (best is None or r["z"] < best[0]):
                         best = (r["z"], {"metric": metric, "maker": maker, "condition": {name: value}})
     if best and normal_tail(-best[0]) * tried < 0.01:
         return best[1]

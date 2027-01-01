@@ -42,9 +42,9 @@ def process_day(date, cfg):
     sec = cfg["split"]["picked_off_seconds"]
     fills = split.split(split.maker_fills(day), day.bbo, sec)
     fills, lost = split.drop_gaps(fills, day.gaps, sec)
-    chosen = makers.find_makers(fills, cfg["makers"])
-    names = makers.label(chosen.index)
-    f = fills[fills.maker.isin(chosen.index)].copy()
+    chosen, passed = makers.choose(fills, cfg["makers"], makers.roster())
+    names = makers.label(chosen)
+    f = fills[fills.maker.isin(chosen)].copy()
     f = makers.describe(f, day.bbo, day.binance)
     end = day.bbo.t.iloc[-1]
     for h in cfg["split"]["horizons"]:
@@ -54,7 +54,8 @@ def process_day(date, cfg):
     path = fills_path(date)
     path.parent.mkdir(parents=True, exist_ok=True)
     f.to_pickle(path)
-    note = {"date": date, "trades": len(day.trades), "makers": len(chosen), "lost_to_gaps": round(lost, 4)}
+    note = {"date": date, "trades": len(day.trades), "makers": len(chosen),
+            "passed_today": passed, "kept_from_before": len(chosen) - passed, "lost_to_gaps": round(lost, 4)}
     (path.parent / f"{date}.json").write_text(json.dumps(note))
     compress_day(date)
     return note
@@ -243,7 +244,8 @@ def results(date, cfg, example=False):
         row["picked_off_fair_bps"] = round(float(fair), 3)
         row["plus_minus"] = round(row["plus_minus"], 3) if np.isfinite(row["plus_minus"]) else None
     # Only name someone in the headline if the gap is far too big to be luck.
-    z, worst = min((excess(fills, r["maker"], {}, "picked_off")["z"], r["maker"]) for r in table) if len(table) > 1 else (0, None)
+    zs = [(z, r["maker"]) for r in table if (z := excess(fills, r["maker"], {}, "picked_off")["z"]) is not None]
+    z, worst = min(zs) if len(table) > 1 and zs else (0, None)
     surface = {"All market makers": landscape(fills, rows)}
     surface |= {n: landscape(g, rows) for n, g in fills.groupby("maker", observed=True)}
     cases = [{"agent": n, **{k: c.get(k) for k in ("id", "made_on", "tested_on", "claim", "confidence", "status")}}

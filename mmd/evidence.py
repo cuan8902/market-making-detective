@@ -31,7 +31,8 @@ def fits(fills, condition):
 
 
 def excess(fills, maker, condition, metric):
-    """Returns the gap in bps and z, which is the gap divided by its margin of error."""
+    """Returns the gap in bps and z, which is the gap divided by its margin of error.
+    z is None when there is too little independent evidence to judge at all."""
     mine = (fills.maker == maker).to_numpy()
     if not mine.any():
         raise ValueError(f"No fills for '{maker}'")
@@ -46,7 +47,7 @@ def excess(fills, maker, condition, metric):
     out, gap, push = {}, 0.0, np.zeros(block.max() + 1)
     smallest = min(int(g.sum()) for _, g, _ in groups)
     if smallest == 0:
-        return {"excess_bps": 0.0, "z": 0.0, "fewest_fills": 0}
+        return {"excess_bps": 0.0, "z": None, "fewest_fills": 0}
     for name, g, sign in groups:
         total = notional[g].sum()
         mean = money[g].sum() / total
@@ -57,7 +58,7 @@ def excess(fills, maker, condition, metric):
         # divide by the share of trades NOT in that block to undo that.
         share = np.bincount(block[g], notional[g], len(push)) / total
         push += sign * np.bincount(block[g], money[g] - mean * notional[g], len(push)) / total / np.maximum(1 - share, 0.05)
-    out |= {"excess_bps": round(gap * 1e4, 3), "z": round(fair_z(gap, push), 2), "fewest_fills": smallest}
+    out |= {"excess_bps": round(gap * 1e4, 3), "z": fair_z(gap, push), "fewest_fills": smallest}
     return out
 
 
@@ -66,16 +67,19 @@ def fair_z(gap, push):
 
     If three 5-minute bursts make up most of the evidence, we really have about three data points,
     however many trades were in them. 'pieces' counts how many we really have, and Student's t
-    (the version of the bell curve for small samples) tones the result down to match."""
+    (the version of the bell curve for small samples) tones the result down to match.
+
+    Returns None, not 0, when there are fewer than 3 pieces. 0 would mean "we looked and found no
+    difference"; None means "we can't tell", which is a different answer."""
     variance = (push ** 2).sum()
     if variance <= 0:
-        return 0.0
+        return None
     pieces = variance ** 2 / (push ** 4).sum()
     if pieces < 3:
-        return 0.0
+        return None
     t = gap / math.sqrt(variance)
     tail = max(student.sf(abs(t), pieces), 1e-300)
-    return math.copysign(bell.isf(tail), t)
+    return round(math.copysign(bell.isf(tail), t), 2)
 
 
 def judge(fills, case, alpha, min_fills):
@@ -84,7 +88,7 @@ def judge(fills, case, alpha, min_fills):
         r = excess(fills, case["maker"], case["condition"], case["metric"])
     except ValueError:                      # that market maker did not trade at all
         return "not enough data", {}
-    if r["fewest_fills"] < min_fills:
+    if r["fewest_fills"] < min_fills or r["z"] is None:
         return "not enough data", r
     z = -r["z"] if case["direction"] == "worse" else r["z"]
     r["p"] = round(normal_tail(z), 5)

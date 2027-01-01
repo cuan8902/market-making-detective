@@ -25,6 +25,28 @@ def find_makers(fills, rules):
     return ok.sort_values("volume", ascending=False).head(rules["max_makers"])
 
 
+def choose(fills, rules, known=()):
+    """Who is kept today. Returns (addresses, how many passed today's rule).
+
+    A newcomer must pass today's rule and be among today's biggest (find_makers). Anyone already
+    on the list is kept on EVERY day they trade, whether or not they pass today. Two reasons:
+      1. Otherwise a maker who drops out of today's top 10 gets no new fills, and the 7-day table
+         shows its old numbers as if they were current ("frozen").
+      2. Dropping a maker on the days it fails the rule is choosing data by its outcome. A maker
+         that is being picked off often ends the day one-sided, so its worst days would be the
+         ones we threw away."""
+    passed = list(find_makers(fills, rules).index)
+    traded = set(fills.maker.unique())
+    stay = [a for a in known if a in traded and a not in passed]
+    return passed + stay, len(passed)
+
+
+def roster(path=None):
+    """Every address that has ever been named, in the order it was named."""
+    path = path or config.STATE / "makers.json"
+    return list(json.loads(path.read_text())) if path.exists() else []
+
+
 def label(addresses, path=None):
     """Gives each address a permanent name (Maker A, Maker B...) so days can be compared."""
     path = path or config.STATE / "makers.json"
