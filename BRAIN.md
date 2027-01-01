@@ -41,7 +41,7 @@ Show which market makers on Hyperliquid get picked off, find out why, and test w
 - [x] Agents run with the real AI: 4 real nights so far (25 to 28 Dec data), all finished, no claims, under 1 cent a night
 - [ ] AI agents sit the practice exam, then the final
 - [x] First real results approved (diary PR 1 and PR 2 merged). Diary PR 3 (up to 28 Dec, no claims) waits for him
-- [x] Frozen-maker fix merged (PR 7, 1 Jan). 25 to 28 Dec re-done on the server: 24, 24, 23, 24 makers, 10 passed each day, the rest kept from before
+- [x] Frozen-maker fix merged (PR 7, 1 Jan). 25 to 31 Dec all re-done on the server: 24 makers every day except 27 Dec (23), 10 passed each day, the rest kept from before. The list has stayed at 24 names: no newcomers since
 - [ ] Cúán can explain mmd/split.py and mmd/evidence.py without notes
 
 On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
@@ -86,10 +86,9 @@ On Cúán's Mac the project lives in `~/Documents/market-making-detective`.
 - The H and P lead gets re-tested on corrected data. Count that as another try, not a fresh start.
 
 ## Next step
-1. Re-do 29, 30 and 31 Dec the same way on the server (delete `data/fills/<day>.pkl.gz` and `.json`, then `python -m mmd.nightly --date <day> --no-ai --no-publish`, oldest first). Those nights ran before PR 7 was pulled, so they still have frozen makers.
-2. From 1 Jan's night on, the agents see unfrozen data. Treat the H and P lead as a new try, and count it.
-3. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
-4. Stop recording on the Mac once the server has a full day.
+1. From 1 Jan's night on, the agents see unfrozen data. Treat the H and P lead as a new try, and count it.
+2. Decide the "active enough" fix **before** looking at who gets picked off, and check it on a day nobody has looked at yet.
+3. Stop recording on the Mac once the server has a full day.
 
 ## The dashboard (added 26 Dec)
 - Reads the same `docs/data/results.json` as the main page, so it only changes when Cúán presses Merge.
